@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { findMemberByIdentity, findMemberByLookup, getDb, nextClubRegNo } from '@/lib/data';
 import { startMpesaPrompt, normalizeKenyanPhone } from '@/lib/leetec';
 import { maskPhone } from '@/lib/privacy';
+import { sendMemberEmailUpdateConfirmation } from '@/lib/email';
+import type { Member } from '@/lib/preview';
 
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''); }
 const regNoPattern = /^[A-Z]{2,5}\/[A-Z0-9]{2,12}\/[0-9]{3,8}\/[0-9]{2}$/;
@@ -98,7 +100,9 @@ export async function PATCH(req: Request) {
     if (!member) return NextResponse.json({ error: 'We could not verify those details. Use the exact registration number and contact phone saved on the account.' }, { status: 403 });
     const now = new Date().toISOString();
     await db.collection('members').updateOne({ _id: member._id }, { $set: { email, emailUpdatedAt: now } });
-    return NextResponse.json({ ok: true, email, message: 'Email updated. Future LULS event, retreat, research, and community updates will use this address.' });
+    const confirmation = await sendMemberEmailUpdateConfirmation({ ...member, email, emailUpdatedAt: now } as unknown as Member);
+    await db.collection('members').updateOne({ _id: member._id }, { $set: { emailUpdateConfirmationStatus: confirmation.sent ? 'sent' : confirmation.configured ? 'failed' : 'not_configured', ...(confirmation.id ? { emailUpdateConfirmationId: confirmation.id, emailUpdateConfirmationSentAt: new Date().toISOString() } : {}) } });
+    return NextResponse.json({ ok: true, email, emailStatus: confirmation.sent ? 'sent' : confirmation.configured ? 'failed' : 'not_configured', message: confirmation.sent ? 'Email updated. A confirmation email was sent, and future LULS updates will use this address.' : 'Email updated. Future LULS updates will use this address; confirmation delivery is waiting for email provider configuration.' });
   } catch {
     return NextResponse.json({ error: 'Unable to update the member email right now.' }, { status: 500 });
   }

@@ -12,6 +12,7 @@ export async function getDb() {
   const client = await clientPromise;
   const db = client.db(process.env.MONGODB_DB || 'luls_portal');
   await purgeUnpaidRegistrationRecords(db);
+  await ensureMemberIdentifiers(db);
   return db;
 }
 
@@ -37,6 +38,15 @@ async function purgeUnpaidRegistrationRecords(db: Awaited<ReturnType<MongoClient
   await db.collection('registrationPayments').deleteMany({
     status: { $in: ['rejected', 'cancelled', 'canceled', 'failed', 'declined'] },
   });
+}
+
+async function ensureMemberIdentifiers(db: Awaited<ReturnType<MongoClient['db']>>) {
+  const members = await db.collection<Member>('members').find({ $or: [{ clubRegNo: { $exists: false } }, { clubRegNo: { $eq: null } }, { clubRegNo: '' }] } as any).sort({ createdAt: 1, _id: 1 }).toArray();
+  for (const member of members) {
+    const clubRegNo = await nextClubRegNo(db);
+    const schoolRegNo = member.schoolRegNo || (!member.regNo.startsWith('LULS/') ? member.regNo : undefined);
+    await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { clubRegNo, regNo: clubRegNo, ...(schoolRegNo ? { schoolRegNo } : {}) } });
+  }
 }
 
 async function ensureLegacyMembers(db: Awaited<ReturnType<typeof getDb>>) {
