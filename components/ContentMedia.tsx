@@ -1,3 +1,4 @@
+import React from 'react';
 import type { ContentMedia as MediaItem } from '@/lib/media';
 
 export function getCoverMedia(media?: MediaItem[]) {

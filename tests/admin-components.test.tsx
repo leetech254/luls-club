@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AdminContentManager } from '@/components/AdminContentManager';
 import { AdminDashboard } from '@/components/AdminDashboard';
+import { ContentMedia } from '@/components/ContentMedia';
 import type { PublicPost } from '@/lib/content';
 import type { Member } from '@/lib/preview';
 
@@ -33,4 +34,13 @@ test('admin dashboard renders all member filter controls and confirmed retreat m
   assert.match(html, /With email/);
   assert.match(html, /Retreat bookings/);
   assert.match(html, /1/);
+});
+
+test('public media renders PDF viewing and document download actions', () => {
+  const html = renderToStaticMarkup(<ContentMedia media={[{ url: 'https://example.com/calendar.pdf', type: 'document', contentType: 'application/pdf', name: 'calendar.pdf', alt: 'LULS calendar', caption: '', isCover: false, uploadedAt: '2026-11-28T00:00:00.000Z' }, { url: 'https://example.com/calendar.docx', type: 'document', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', name: 'calendar.docx', alt: 'LULS Word calendar', caption: '', isCover: false, uploadedAt: '2026-11-28T00:00:00.000Z' }]} />);
+  assert.match(html, /<iframe/);
+  assert.match(html, /Open calendar/);
+  assert.match(html, /Download PDF/);
+  assert.match(html, /View document/);
+  assert.match(html, /Download document/);
 });
