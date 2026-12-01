@@ -16,6 +16,7 @@ export function AdminLeaderManager({ initialLeaders }: { initialLeaders: Executi
   const [editing, setEditing] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bulkText, setBulkText] = useState('');
 
   function update(key: keyof Form, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
   function reset() { setEditing(null); setForm(blank); }
@@ -48,8 +49,27 @@ export function AdminLeaderManager({ initialLeaders }: { initialLeaders: Executi
     finally { setBusy(false); }
   }
 
+  async function bulkImport(event: React.FormEvent) {
+    event.preventDefault();
+    if (!bulkText.trim()) { setMessage('Paste the executive register before importing.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch('/api/admin/leaders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'bulk-text', text: bulkText }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'Unable to import the executive register.');
+      setLeaders((current) => [...(body.added as ExecutiveLeader[]), ...current]);
+      setBulkText('');
+      setMessage(`Imported ${body.addedCount} executive leader${body.addedCount === 1 ? '' : 's'}${body.skippedCount ? `; skipped ${body.skippedCount} duplicate${body.skippedCount === 1 ? '' : 's'}` : ''}${body.invalidCount ? `; ignored ${body.invalidCount} invalid line${body.invalidCount === 1 ? '' : 's'}` : ''}. Missing phones or biographies can be added later with Edit.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to import the executive register.'); }
+    finally { setBusy(false); }
+  }
+
   return <section className="card admin-section-card">
     <div className="section-head"><div><div className="eyebrow">Public leadership only</div><h2 style={{ fontSize: 32 }}>{editing ? 'Edit executive leader' : 'Add executive leader'}</h2><p>This form saves only a public executive-directory record. It does not create, edit, or import an ordinary member record.</p></div><a className="button alt" href="/scholars">View public leaders ↗</a></div>
+    <form className="form-card" onSubmit={bulkImport} style={{ marginTop: 18, padding: 0, border: 0, boxShadow: 'none' }}>
+      <div className="field full"><label>Bulk executive register</label><textarea value={bulkText} onChange={(event) => setBulkText(event.target.value)} rows={8} placeholder={'Paste one leader per line, for example:\n1. Jane Doe _ Chairperson 0712 345 678\n2. John Smith _ Vice Chairperson\n3. Mary Wanjiku _ Secretary General'} /><small className="helper">Names, roles, and phone numbers are detected automatically. Phone, biography, email, and photo can be added later with Edit. This imports public leaders only.</small></div>
+      <div className="actions" style={{ marginBottom: 24 }}><button className="button gold" type="submit" disabled={busy}>{busy ? 'Importing…' : 'Import executive register'}</button></div>
+    </form>
     <form className="form-card" onSubmit={save} style={{ marginTop: 18, padding: 0, border: 0, boxShadow: 'none' }}>
       <div className="form-grid">
         <div className="field"><label>Leader name</label><input value={form.name} onChange={(event) => update('name', event.target.value)} required placeholder="Full name" /></div>
@@ -58,7 +78,7 @@ export function AdminLeaderManager({ initialLeaders }: { initialLeaders: Executi
         <div className="field"><label>Email (optional)</label><input type="email" value={form.email} onChange={(event) => update('email', event.target.value)} placeholder="leader@example.com" /></div>
         <div className="field"><label>Display order</label><input type="number" value={form.sortOrder} onChange={(event) => update('sortOrder', event.target.value)} min="0" /></div>
         <div className="field"><label>Photo URL (optional)</label><input value={form.photo} onChange={(event) => update('photo', event.target.value)} placeholder="https://…" /></div>
-        <div className="field full"><label>Public biography</label><textarea value={form.bio} onChange={(event) => update('bio', event.target.value)} required placeholder="A short leadership biography visible to the public." /></div>
+        <div className="field full"><label>Public biography (optional)</label><textarea value={form.bio} onChange={(event) => update('bio', event.target.value)} placeholder="Add a short leadership biography later." /></div>
         <label className="field" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 10 }}><input type="checkbox" checked={form.published} onChange={(event) => update('published', event.target.checked)} /> Publish this leader publicly</label>
       </div>
       {message && <div className="notice" style={{ marginTop: 18 }} role="status">{message}</div>}

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getAdminSession } from '@/lib/auth';
 import { getDb } from '@/lib/data';
-import { listExecutiveLeaders } from '@/lib/leaders';
+import { listExecutiveLeaders, parseExecutiveBulkText } from '@/lib/leaders';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''); }
@@ -14,7 +14,7 @@ function clean(body: Record<string, unknown>) {
   const photo = String(body.photo || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
   const sortOrder = Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0;
-  if (!name || !role || !bio) throw new Error('Name, leadership role, and biography are required.');
+  if (!name || !role) throw new Error('Name and leadership role are required.');
   if (phone && !/^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/.test(phone)) throw new Error('Enter a valid Kenyan leader phone number.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address or leave it blank.');
   if (photo && !/^https?:\/\//i.test(photo)) throw new Error('Leader photo must be an HTTPS or HTTP image URL.');
@@ -33,6 +33,26 @@ export async function POST(request: Request) {
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
     const body = await request.json() as Record<string, unknown>;
+    if (body.action === 'bulk-text') {
+      const entries = parseExecutiveBulkText(String(body.text || ''));
+      if (!entries.length) return NextResponse.json({ error: 'Paste at least one leader line with a name and role.' }, { status: 400 });
+      const now = new Date().toISOString();
+      const added: unknown[] = [];
+      const skipped: string[] = [];
+      const seen = new Set<string>();
+      for (const entry of entries) {
+        const normalizedName = entry.name.toLowerCase().replace(/\s+/g, ' ').trim();
+        if (seen.has(normalizedName)) { skipped.push(entry.name); continue; }
+        seen.add(normalizedName);
+        const existing = await db.collection('executiveLeaders').findOne({ name: { $regex: `^${entry.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }, { projection: { _id: 1 } });
+        if (existing) { skipped.push(entry.name); continue; }
+        const record = { ...entry, email: undefined, bio: '', photo: undefined, published: true, sortOrder: added.length * 10, slug: `${slugify(entry.name)}-${Date.now().toString().slice(-6)}-${added.length}`, createdAt: now, updatedAt: now };
+        const result = await db.collection('executiveLeaders').insertOne(record);
+        added.push({ ...record, _id: result.insertedId.toString() });
+      }
+      const candidateLines = String(body.text || '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !/^\s*(?:\d+\s*[.)-]|[-*•])?\s*(?:luls leaders?|official members?)\b/i.test(line)).length;
+      return NextResponse.json({ ok: true, added, addedCount: added.length, skipped, skippedCount: skipped.length, invalidCount: Math.max(0, candidateLines - entries.length) });
+    }
     const values = clean(body);
     const existing = await db.collection('executiveLeaders').findOne({ name: { $regex: `^${values.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }, { projection: { _id: 1 } });
     if (existing) return NextResponse.json({ error: 'This executive leader is already in the public leadership directory. Edit the existing record instead.' }, { status: 409 });
