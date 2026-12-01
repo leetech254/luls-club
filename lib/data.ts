@@ -15,6 +15,8 @@ export async function getDb() {
   await purgeUnpaidRegistrationRecords(db);
   await purgeExecutiveMemberRecords(db);
   await ensureMemberIdentifiers(db);
+  await ensureLegacyMembers(db);
+  await normalizeClubRegistrationNumbers(db);
   return db;
 }
 
@@ -58,13 +60,39 @@ async function ensureMemberIdentifiers(db: Awaited<ReturnType<MongoClient['db']>
   }
 }
 
+async function normalizeClubRegistrationNumbers(db: Awaited<ReturnType<MongoClient['db']>>) {
+  const members = await db.collection<Member>('members').find({}).sort({ createdAt: 1, _id: 1 }).toArray();
+  if (!members.length) return;
+  const year = new Date().getFullYear().toString().slice(-2);
+  const assignments = members.map((member, index) => ({ member, next: `LULS/CLUB/${String(index + 1).padStart(4, '0')}/${year}` }));
+  if (assignments.every(({ member, next }) => member.regNo === next && member.clubRegNo === next)) return;
+
+  const mappings = assignments.map(({ member, next }) => ({
+    old: [member.regNo, member.clubRegNo].filter((value): value is string => Boolean(value)),
+    next,
+  }));
+  for (const { member } of assignments) {
+    const temporary = `LULS/RENUMBER/${String(member._id)}`;
+    await db.collection('members').updateOne({ _id: member._id as any }, { $set: { regNo: temporary, clubRegNo: temporary } });
+  }
+  for (const { old, next } of mappings) {
+    if (!old.length) continue;
+    await db.collection('registrationPayments').updateMany({ $or: [{ regNo: { $in: old } }, { clubRegNo: { $in: old } }] }, { $set: { regNo: next, clubRegNo: next } });
+    await db.collection('retreatPayments').updateMany({ memberRegNo: { $in: old } }, { $set: { memberRegNo: next } });
+  }
+  for (const { member, next } of assignments) {
+    const schoolRegNo = member.schoolRegNo || (!member.regNo.startsWith('LULS/') ? member.regNo : undefined);
+    await db.collection('members').updateOne({ _id: member._id as any }, { $set: { regNo: next, clubRegNo: next, ...(schoolRegNo ? { schoolRegNo } : {}) } });
+  }
+}
+
 async function ensureLegacyMembers(db: Awaited<ReturnType<typeof getDb>>) {
   if (!db) return;
   const legacyMembers = buildLegacyMembers();
-  const existing = await db.collection<Member>('members').countDocuments({ regNo: { $regex: /^LULS\/LEGACY\// } });
+  const existing = await db.collection<Member>('members').countDocuments({ phone: { $in: legacyMembers.map((member) => member.phone) } });
   if (existing >= legacyMembers.length) return;
   await db.collection('members').createIndex({ regNo: 1 }, { unique: true });
-  try { await db.collection<Member>('members').bulkWrite(legacyMembers.map((member) => ({ updateOne: { filter: { regNo: member.regNo }, update: { $setOnInsert: member }, upsert: true } })), { ordered: false }); } catch (error) { if ((error as { code?: number }).code !== 11000) throw error; }
+  try { await db.collection<Member>('members').bulkWrite(legacyMembers.map((member) => ({ updateOne: { filter: { $or: [{ regNo: member.regNo }, { phone: member.phone }] }, update: { $setOnInsert: member }, upsert: true } })), { ordered: false }); } catch (error) { if ((error as { code?: number }).code !== 11000) throw error; }
 }
 
 export async function listMembers(includePending = false) {
@@ -72,7 +100,7 @@ export async function listMembers(includePending = false) {
   if (!db) return [];
   await ensureLegacyMembers(db);
   const query: Partial<Member> = includePending ? {} : { status: 'approved' };
-  return (await db.collection<Member>('members').find(query).sort({ createdAt: -1 }).toArray()).map((m) => ({ ...m, _id: m._id?.toString() }));
+  return (await db.collection<Member>('members').find(query).sort({ createdAt: 1, _id: 1 }).toArray()).map((m) => ({ ...m, _id: m._id?.toString() }));
 }
 
 export async function getPublicMemberMetrics(excludedNames: string[] = []) {

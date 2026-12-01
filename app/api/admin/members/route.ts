@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     if (body.action === 'import-legacy') {
       const legacyMembers = buildLegacyMembers();
       await db.collection('members').createIndex({ regNo: 1 }, { unique: true });
-      const operations = legacyMembers.map((member) => ({ updateOne: { filter: { regNo: member.regNo }, update: { $setOnInsert: member }, upsert: true } }));
+      const operations = legacyMembers.map((member) => ({ updateOne: { filter: { $or: [{ regNo: member.regNo }, { phone: member.phone }] }, update: { $setOnInsert: member }, upsert: true } }));
       const result = await db.collection('members').bulkWrite(operations, { ordered: false });
       return NextResponse.json({ ok: true, imported: result.upsertedCount, existing: legacyMembers.length - result.upsertedCount, total: legacyMembers.length });
     }
