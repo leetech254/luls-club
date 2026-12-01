@@ -14,8 +14,8 @@ function clean(body: Record<string, unknown>) {
   const photo = String(body.photo || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
   const sortOrder = Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0;
-  if (!name || !role || !phone || !bio) throw new Error('Name, leadership role, phone number, and biography are required.');
-  if (!/^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/.test(phone)) throw new Error('Enter a valid Kenyan leader phone number.');
+  if (!name || !role || !bio) throw new Error('Name, leadership role, and biography are required.');
+  if (phone && !/^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/.test(phone)) throw new Error('Enter a valid Kenyan leader phone number.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address or leave it blank.');
   if (photo && !/^https?:\/\//i.test(photo)) throw new Error('Leader photo must be an HTTPS or HTTP image URL.');
   return { name, role, phone, bio, photo: photo || undefined, email: email || undefined, sortOrder, published: body.published !== false };
