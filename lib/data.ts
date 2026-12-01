@@ -2,6 +2,7 @@ import { MongoClient, type Filter } from 'mongodb';
 import { Member } from '@/lib/preview';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
+import { earlierExecutiveNames } from '@/lib/executive-roster';
 export type { Member } from '@/lib/preview';
 
 let clientPromise: Promise<MongoClient> | null = null;
@@ -12,6 +13,7 @@ export async function getDb() {
   const client = await clientPromise;
   const db = client.db(process.env.MONGODB_DB || 'luls_portal');
   await purgeUnpaidRegistrationRecords(db);
+  await purgeExecutiveMemberRecords(db);
   await ensureMemberIdentifiers(db);
   await ensureLegacyMembers(db);
   await normalizeClubRegistrationNumbers(db);
@@ -40,6 +42,13 @@ async function purgeUnpaidRegistrationRecords(db: Awaited<ReturnType<MongoClient
   await db.collection('registrationPayments').deleteMany({
     status: { $in: ['rejected', 'cancelled', 'canceled', 'failed', 'declined'] },
   });
+}
+
+async function purgeExecutiveMemberRecords(db: Awaited<ReturnType<MongoClient['db']>>) {
+  const leaders = await db.collection<{ name?: string }>('executiveLeaders').find({}, { projection: { name: 1 } }).toArray();
+  const names = [...earlierExecutiveNames, ...leaders.map((leader) => leader.name || '')].filter(Boolean);
+  const patterns = names.map((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
+  if (patterns.length) await db.collection('members').deleteMany({ name: { $in: patterns } });
 }
 
 async function ensureMemberIdentifiers(db: Awaited<ReturnType<MongoClient['db']>>) {
