@@ -37,7 +37,7 @@ export function AdminDashboard({ members, leaders = [], posts, email, initialTab
   const registeredMembers = excludeExecutiveMembers(members, leaders);
   const approvedMembers = registeredMembers.filter((member) => member.status === 'approved');
   const approvedPaidMembers = approvedMembers.filter((member) => member.paymentStatus === 'paid');
-  const paid = registeredMembers.filter((member) => member.paymentStatus === 'paid').length;
+  const paid = approvedPaidMembers.length;
   const pending = registeredMembers.filter((member) => member.paymentStatus === 'pending').length;
   const retreatMembers = registeredMembers.filter((member) => member.retreatPaymentStatus === 'paid');
   const membersWithEmail = registeredMembers.filter((member) => member.email && member.email.includes('@')).length;
