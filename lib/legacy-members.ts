@@ -5,6 +5,7 @@ import { earlierExecutiveNames } from '@/lib/executive-roster';
 const importedAt = new Date().toISOString();
 
 const namesAndPhones = [
+  ['Mirriam Wamucii Kinguri', '0113577891'],
   ['Jamesdavidson Mukhwana', '0712729894'],
   ['Abigail Nafula', '0798196693'],
   ['Joseph Gitahi', '0706009086'],
