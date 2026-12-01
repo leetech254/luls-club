@@ -3,6 +3,8 @@ import { getDb, listMembers } from '@/lib/data';
 import { getAdminSession } from '@/lib/auth';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
+import { listExecutiveLeaders } from '@/lib/leaders';
+import { excludeExecutiveMembers } from '@/lib/leader-utils';
 
 const regNoPattern = /^[A-Z]{2,5}\/[A-Z]{2,8}\/[0-9]{3,8}\/[0-9]{2}$/;
 const phonePattern = /^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/;
@@ -24,7 +26,7 @@ function cleanMemberInput(body: Record<string, unknown>, fallback?: { regNo?: st
 
 export async function GET() {
   if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
-  try { return NextResponse.json({ members: await listMembers(true) }); }
+  try { const [members, leaders] = await Promise.all([listMembers(true), listExecutiveLeaders(false)]); return NextResponse.json({ members: excludeExecutiveMembers(members, leaders) }); }
   catch { return NextResponse.json({ error: 'Unable to load members.' }, { status: 500 }); }
 }
 
