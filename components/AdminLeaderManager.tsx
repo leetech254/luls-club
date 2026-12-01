@@ -2,12 +2,17 @@
 
 import { useState } from 'react';
 import type { ExecutiveLeader } from '@/lib/leaders';
+import { executiveRoleRank } from '@/lib/leader-order';
 
 type Form = { name: string; role: string; phone: string; email: string; bio: string; photo: string; sortOrder: string; published: boolean };
 const blank: Form = { name: '', role: '', phone: '', email: '', bio: '', photo: '', sortOrder: '0', published: true };
 
 function toForm(leader: ExecutiveLeader): Form {
   return { name: leader.name, role: leader.role, phone: leader.phone || '', email: leader.email || '', bio: leader.bio, photo: leader.photo || '', sortOrder: String(leader.sortOrder), published: leader.published };
+}
+
+function orderLeaders(leaders: ExecutiveLeader[]) {
+  return [...leaders].sort((a, b) => executiveRoleRank(a.role) - executiveRoleRank(b.role) || a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
 }
 
 export function AdminLeaderManager({ initialLeaders }: { initialLeaders: ExecutiveLeader[] }) {
@@ -29,7 +34,7 @@ export function AdminLeaderManager({ initialLeaders }: { initialLeaders: Executi
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Unable to save executive leader.');
       const saved = body.leader as ExecutiveLeader;
-      setLeaders((current) => editing ? current.map((leader) => leader._id === editing ? saved : leader) : [saved, ...current]);
+      setLeaders((current) => orderLeaders(editing ? current.map((leader) => leader._id === editing ? saved : leader) : [saved, ...current]));
       setMessage(editing ? 'Executive leader changes saved.' : 'Executive leader added.'); reset();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to save executive leader.'); }
     finally { setBusy(false); }
@@ -57,7 +62,7 @@ export function AdminLeaderManager({ initialLeaders }: { initialLeaders: Executi
       const response = await fetch('/api/admin/leaders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'bulk-text', text: bulkText }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Unable to import the executive register.');
-      setLeaders((current) => [...(body.added as ExecutiveLeader[]), ...current]);
+      setLeaders((current) => orderLeaders([...(body.added as ExecutiveLeader[]), ...current]));
       setBulkText('');
       setMessage(`Imported ${body.addedCount} executive leader${body.addedCount === 1 ? '' : 's'}${body.skippedCount ? `; skipped ${body.skippedCount} duplicate${body.skippedCount === 1 ? '' : 's'}` : ''}${body.invalidCount ? `; ignored ${body.invalidCount} invalid line${body.invalidCount === 1 ? '' : 's'}` : ''}. Missing phones or biographies can be added later with Edit.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to import the executive register.'); }

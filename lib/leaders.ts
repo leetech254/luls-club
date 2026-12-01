@@ -1,6 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/data';
-
+import { executiveRoleRank, normalizeExecutiveRole } from '@/lib/leader-order';
+export { executiveRoleRank, normalizeExecutiveRole } from '@/lib/leader-order';
 export type ExecutiveLeader = {
   _id?: string;
   slug: string;
@@ -16,24 +17,6 @@ export type ExecutiveLeader = {
   updatedAt: string;
 };
 
-export function executiveRoleRank(role: string) {
-  const value = role.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-  if (/chairperson|\bchair\b/.test(value) && !/vice/.test(value)) return 10;
-  if (/vice/.test(value)) return 20;
-  if (/secretary general/.test(value)) return 30;
-  if (/treasurer|treasure/.test(value)) return 40;
-  if (/organizing|organised|organization/.test(value)) return 50;
-  if (/academic|research/.test(value)) return 60;
-  if (/partnership|engagement/.test(value)) return 70;
-  if (/publicity|communication/.test(value)) return 80;
-  if (/fourth year|year 4|4th year/.test(value)) return 90;
-  if (/third year|year 3|3rd year/.test(value)) return 100;
-  if (/second year|year 2|2nd year/.test(value)) return 110;
-  if (/first year|fitst year|year 1|1st year/.test(value)) return 120;
-  if (/class|\bcs\b|\bpcs\b|representative|rep/.test(value)) return 130;
-  return 999;
-}
-
 function normalizePhoneCandidate(value: string) {
   const digits = value.replace(/\D/g, '');
   if (digits.startsWith('254') && digits.length === 12) return `+${digits}`;
@@ -48,7 +31,7 @@ export function parseExecutiveBulkText(text: string) {
     const phoneMatch = cleaned.match(/(?:\+?254[\s-]?[17](?:[\s-]?\d){8}|0[17](?:[\s-]?\d){8})/);
     const phone = phoneMatch ? normalizePhoneCandidate(phoneMatch[0]) : '';
     const withoutPhone = phoneMatch ? `${cleaned.slice(0, phoneMatch.index)}${cleaned.slice((phoneMatch.index || 0) + phoneMatch[0].length)}`.trim() : cleaned;
-    const parts = withoutPhone.split(/\s*(?:_|—|–|\||\t|\s+-\s+|:\s+)\s*/).map((part) => part.trim()).filter(Boolean);
+    const parts = withoutPhone.split(/\s*(?:_|—|–|\||\t|\s+-\s+|-\s*(?=[A-Za-z])|:\s+)\s*/).map((part) => part.trim()).filter(Boolean);
     let name = (parts[0] || withoutPhone).replace(/^[.\s]+|[.\s]+$/g, '').trim();
     let role = parts.slice(1).join(' ').replace(/^[-_:\s]+|[-_:\s]+$/g, '').trim();
     if (!role) {
@@ -59,7 +42,7 @@ export function parseExecutiveBulkText(text: string) {
       }
     }
     if (!name || !role) return [];
-    return [{ name, role, phone }];
+    return [{ name, role: normalizeExecutiveRole(role), phone }];
   });
 }
 
