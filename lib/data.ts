@@ -2,6 +2,7 @@ import { MongoClient, type Filter } from 'mongodb';
 import { Member } from '@/lib/preview';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
+import { earlierExecutiveNames } from '@/lib/executive-roster';
 export type { Member } from '@/lib/preview';
 
 let clientPromise: Promise<MongoClient> | null = null;
@@ -12,6 +13,7 @@ export async function getDb() {
   const client = await clientPromise;
   const db = client.db(process.env.MONGODB_DB || 'luls_portal');
   await purgeUnpaidRegistrationRecords(db);
+  await purgeExecutiveMemberRecords(db);
   await ensureMemberIdentifiers(db);
   await ensureLegacyMembers(db);
   await removeExactDuplicateMemberRecords(db);
@@ -42,6 +44,15 @@ async function purgeUnpaidRegistrationRecords(db: Awaited<ReturnType<MongoClient
   await db.collection('registrationPayments').deleteMany({
     status: { $in: ['rejected', 'cancelled', 'canceled', 'failed', 'declined'] },
   });
+}
+
+async function purgeExecutiveMemberRecords(db: Awaited<ReturnType<MongoClient['db']>>) {
+  const leaders = await db.collection<{ name?: string }>('executiveLeaders').find({}, { projection: { name: 1 } }).toArray();
+  const names = [...earlierExecutiveNames, ...leaders.map((leader) => leader.name || '')].filter(Boolean);
+  const executiveKeys = new Set(names.map((name) => name.toLowerCase().replace(/[^a-z0-9]/g, '')));
+  const members = await db.collection<Member>('members').find({}, { projection: { name: 1 } }).toArray();
+  const executiveIds = members.filter((member) => executiveKeys.has(member.name.toLowerCase().replace(/[^a-z0-9]/g, ''))).map((member) => member._id).filter(Boolean);
+  if (executiveIds.length) await db.collection('members').deleteMany({ _id: { $in: executiveIds as any[] } });
 }
 
 async function ensureMemberIdentifiers(db: Awaited<ReturnType<MongoClient['db']>>) {
@@ -137,8 +148,9 @@ export async function getPublicMemberMetrics(excludedNames: string[] = []) {
   const db = await getDb();
   if (!db) return { activeMembers: 0, paidMembers: 0, researchInterests: 0 };
   const members = db.collection<Member>('members');
-  void excludedNames;
-  const memberFilter = {};
+  const names = [...earlierExecutiveNames, ...excludedNames];
+  const patterns = names.map((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
+  const memberFilter = patterns.length ? { name: { $nin: patterns } } : {};
   const approvedFilter: Filter<Member> = { ...memberFilter, status: 'approved' };
   const [activeMembers, paidMembers, interestRows] = await Promise.all([
     members.countDocuments(approvedFilter),
