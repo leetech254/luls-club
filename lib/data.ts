@@ -107,7 +107,9 @@ export async function getPublicMemberMetrics(excludedNames: string[] = []) {
   const db = await getDb();
   if (!db) return { activeMembers: 0, paidMembers: 0, researchInterests: 0 };
   const members = db.collection<Member>('members');
-  const memberFilter = excludedNames.length ? { name: { $nin: excludedNames } } : {};
+  const names = [...earlierExecutiveNames, ...excludedNames];
+  const patterns = names.map((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
+  const memberFilter = patterns.length ? { name: { $nin: patterns } } : {};
   const approvedFilter: Filter<Member> = { ...memberFilter, status: 'approved' };
   const [activeMembers, paidMembers, interestRows] = await Promise.all([
     members.countDocuments(approvedFilter),
