@@ -49,7 +49,7 @@ export function AdminLeaderManager({ initialLeaders }: { initialLeaders: Executi
   }
 
   return <section className="card admin-section-card">
-    <div className="section-head"><div><div className="eyebrow">Public leadership</div><h2 style={{ fontSize: 32 }}>{editing ? 'Edit executive leader' : 'Add executive leader'}</h2><p>Only leaders saved here appear in the public “The circle” section. General members remain private.</p></div><a className="button alt" href="/scholars">View public leaders ↗</a></div>
+    <div className="section-head"><div><div className="eyebrow">Public leadership only</div><h2 style={{ fontSize: 32 }}>{editing ? 'Edit executive leader' : 'Add executive leader'}</h2><p>This form saves only a public executive-directory record. It does not create, edit, or import an ordinary member record.</p></div><a className="button alt" href="/scholars">View public leaders ↗</a></div>
     <form className="form-card" onSubmit={save} style={{ marginTop: 18, padding: 0, border: 0, boxShadow: 'none' }}>
       <div className="form-grid">
         <div className="field"><label>Leader name</label><input value={form.name} onChange={(event) => update('name', event.target.value)} required placeholder="Full name" /></div>

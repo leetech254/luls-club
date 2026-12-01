@@ -2,6 +2,7 @@ import { MongoClient, type Filter } from 'mongodb';
 import { Member } from '@/lib/preview';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
+import { earlierExecutiveNames } from '@/lib/executive-roster';
 export type { Member } from '@/lib/preview';
 
 let clientPromise: Promise<MongoClient> | null = null;
@@ -137,8 +138,9 @@ export async function getPublicMemberMetrics(excludedNames: string[] = []) {
   const db = await getDb();
   if (!db) return { activeMembers: 0, paidMembers: 0, researchInterests: 0 };
   const members = db.collection<Member>('members');
-  void excludedNames;
-  const memberFilter = {};
+  const names = [...earlierExecutiveNames, ...excludedNames];
+  const patterns = names.map((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
+  const memberFilter = patterns.length ? { name: { $nin: patterns } } : {};
   const approvedFilter: Filter<Member> = { ...memberFilter, status: 'approved' };
   const [activeMembers, paidMembers, interestRows] = await Promise.all([
     members.countDocuments(approvedFilter),

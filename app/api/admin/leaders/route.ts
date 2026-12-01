@@ -34,6 +34,8 @@ export async function POST(request: Request) {
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
     const body = await request.json() as Record<string, unknown>;
     const values = clean(body);
+    const existing = await db.collection('executiveLeaders').findOne({ name: { $regex: `^${values.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }, { projection: { _id: 1 } });
+    if (existing) return NextResponse.json({ error: 'This executive leader is already in the public leadership directory. Edit the existing record instead.' }, { status: 409 });
     const now = new Date().toISOString();
     const slug = `${slugify(values.name)}-${Date.now().toString().slice(-6)}`;
     const record = { ...values, slug, createdAt: now, updatedAt: now };

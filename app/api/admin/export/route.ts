@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAdminSession } from '@/lib/auth';
 import { listMembers } from '@/lib/data';
+import { listExecutiveLeaders } from '@/lib/leaders';
+import { excludeExecutiveMembers } from '@/lib/leader-utils';
 
 export const dynamic = 'force-dynamic';
 type ExportType = 'members' | 'registered-members' | 'payments' | 'retreat';
@@ -23,7 +25,8 @@ export async function GET(request: Request) {
   if (type !== 'members' && type !== 'registered-members' && type !== 'payments' && type !== 'retreat') return NextResponse.json({ error: 'Export type must be registered-members, payments, or retreat.' }, { status: 400 });
 
   try {
-    const members = await listMembers(true);
+    const [allMembers, leaders] = await Promise.all([listMembers(true), listExecutiveLeaders(false)]);
+    const members = excludeExecutiveMembers(allMembers, leaders);
     const exportedAt = new Date().toISOString();
     if (type === 'retreat') {
       const db = await (await import('@/lib/data')).getDb();
