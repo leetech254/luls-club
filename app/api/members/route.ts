@@ -28,7 +28,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const required = ['schoolRegNo', 'name', 'phone', 'mpesaPhone', 'email', 'level', 'role', 'interests', 'bio'];
+    const required = ['schoolRegNo', 'name', 'phone', 'mpesaPhone', 'email', 'level', 'role', 'interests'];
     for (const key of required) if (!String(body[key] || '').trim()) return NextResponse.json({ error: `${key === 'mpesaPhone' ? 'M-Pesa STK Push number' : key} is required.` }, { status: 400 });
 
     const schoolRegNo = String(body.schoolRegNo || body.regNo || '').trim().toUpperCase();
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       level: String(body.level).trim(),
       role: 'LULS member',
       interests: String(body.interests).split(',').map((x: string) => x.trim()).filter(Boolean),
-      bio: String(body.bio).trim(),
+      bio: String(body.bio || '').trim(),
       status: 'pending' as const,
       paymentStatus: 'pending' as const,
       paymentAmount: 100,
