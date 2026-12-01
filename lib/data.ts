@@ -66,6 +66,23 @@ export async function listMembers(includePending = false) {
   return (await db.collection<Member>('members').find(query).sort({ createdAt: -1 }).toArray()).map((m) => ({ ...m, _id: m._id?.toString() }));
 }
 
+export async function getPublicMemberMetrics() {
+  const db = await getDb();
+  if (!db) return { activeMembers: 0, paidMembers: 0, researchInterests: 0 };
+  const members = db.collection<Member>('members');
+  const [activeMembers, paidMembers, interestRows] = await Promise.all([
+    members.countDocuments({ status: 'approved' }),
+    members.countDocuments({ status: 'approved', paymentStatus: 'paid' }),
+    members.aggregate<{ _id: string }>([
+      { $match: { status: 'approved' } },
+      { $unwind: '$interests' },
+      { $match: { interests: { $type: 'string', $ne: '' } } },
+      { $group: { _id: { $toLower: '$interests' } } },
+    ]).toArray(),
+  ]);
+  return { activeMembers, paidMembers, researchInterests: interestRows.length };
+}
+
 export async function findMemberByIdentity(regNo: string, phone: string) {
   const normalizedRegNo = regNo.trim().toUpperCase();
   const normalizedPhone = normalizeKenyanPhone(phone);
