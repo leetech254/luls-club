@@ -1,4 +1,4 @@
-import { MongoClient } from 'mongodb';
+import { MongoClient, type Filter } from 'mongodb';
 import { Member } from '@/lib/preview';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
@@ -66,15 +66,17 @@ export async function listMembers(includePending = false) {
   return (await db.collection<Member>('members').find(query).sort({ createdAt: -1 }).toArray()).map((m) => ({ ...m, _id: m._id?.toString() }));
 }
 
-export async function getPublicMemberMetrics() {
+export async function getPublicMemberMetrics(excludedNames: string[] = []) {
   const db = await getDb();
   if (!db) return { activeMembers: 0, paidMembers: 0, researchInterests: 0 };
   const members = db.collection<Member>('members');
+  const memberFilter = excludedNames.length ? { name: { $nin: excludedNames } } : {};
+  const approvedFilter: Filter<Member> = { ...memberFilter, status: 'approved' };
   const [activeMembers, paidMembers, interestRows] = await Promise.all([
-    members.countDocuments({ status: 'approved' }),
-    members.countDocuments({ status: 'approved', paymentStatus: 'paid' }),
+    members.countDocuments(approvedFilter),
+    members.countDocuments({ ...approvedFilter, paymentStatus: 'paid' }),
     members.aggregate<{ _id: string }>([
-      { $match: { status: 'approved' } },
+      { $match: approvedFilter },
       { $unwind: '$interests' },
       { $match: { interests: { $type: 'string', $ne: '' } } },
       { $group: { _id: { $toLower: '$interests' } } },
