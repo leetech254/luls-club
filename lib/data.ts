@@ -47,8 +47,10 @@ async function purgeUnpaidRegistrationRecords(db: Awaited<ReturnType<MongoClient
 async function purgeExecutiveMemberRecords(db: Awaited<ReturnType<MongoClient['db']>>) {
   const leaders = await db.collection<{ name?: string }>('executiveLeaders').find({}, { projection: { name: 1 } }).toArray();
   const names = [...earlierExecutiveNames, ...leaders.map((leader) => leader.name || '')].filter(Boolean);
-  const patterns = names.map((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
-  if (patterns.length) await db.collection('members').deleteMany({ name: { $in: patterns } });
+  const executiveKeys = new Set(names.map((name) => name.toLowerCase().replace(/[^a-z0-9]/g, '')));
+  const members = await db.collection<Member>('members').find({}, { projection: { name: 1 } }).toArray();
+  const executiveIds = members.filter((member) => executiveKeys.has(member.name.toLowerCase().replace(/[^a-z0-9]/g, ''))).map((member) => member._id).filter(Boolean);
+  if (executiveIds.length) await db.collection('members').deleteMany({ _id: { $in: executiveIds as any[] } });
 }
 
 async function ensureMemberIdentifiers(db: Awaited<ReturnType<MongoClient['db']>>) {
