@@ -5,7 +5,6 @@ import React from 'react';
 import type { Member } from '@/lib/preview';
 import type { PublicPost } from '@/lib/content';
 import type { ExecutiveLeader } from '@/lib/leaders';
-import { excludeExecutiveMembers } from '@/lib/leader-utils';
 import { AdminMemberManager } from '@/components/AdminMemberManager';
 import { AdminLeaderManager } from '@/components/AdminLeaderManager';
 import { AdminPaymentControl } from '@/components/AdminPaymentControl';
@@ -34,7 +33,7 @@ export function AdminDashboard({ members, leaders = [], posts, email, initialTab
   const [emailFilter, setEmailFilter] = useState('all');
   const [notificationSending, setNotificationSending] = useState(false);
   const [notificationResult, setNotificationResult] = useState('');
-  const registeredMembers = excludeExecutiveMembers(members, leaders);
+  const registeredMembers = members;
   const approvedMembers = registeredMembers.filter((member) => member.status === 'approved');
   const approvedPaidMembers = approvedMembers.filter((member) => member.paymentStatus === 'paid');
   const paid = approvedPaidMembers.length;
