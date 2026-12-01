@@ -8,6 +8,7 @@
 - Provide registration validation, member status handling, approved-profile filtering, and admin CRUD-ready endpoints.
 - Store public event, retreat, calendar, photo, and video media in Vercel Blob through direct browser uploads. The server creates short-lived admin-authorized upload tokens, validates content type and size, and stores the resulting public URL plus media type, caption, and alt text in the MongoDB content post.
 - Render uploaded media on the public homepage calendar cards and event/retreat detail pages with accessible alt text, responsive images, native video controls, and social metadata when a cover image is present. Keep media optional so existing posts remain valid.
+- Treat PDF and Word calendar files as public documents: show PDFs in an inline viewer with a download action, and show PDF/DOC/DOCX files with clear view/open and download actions on event and retreat pages.
 
 ## Design
 - **Style options:** editorial academic journal (0.07); ceremonial university crest (0.06); contemporary research collective (0.08). Chosen: editorial academic journal with ceremonial crest details.

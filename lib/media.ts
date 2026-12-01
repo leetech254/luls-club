@@ -1,7 +1,7 @@
 export type ContentMedia = {
   url: string;
   pathname?: string;
-  type: 'image' | 'video';
+  type: 'image' | 'video' | 'document';
   contentType: string;
   name: string;
   alt: string;
@@ -10,17 +10,17 @@ export type ContentMedia = {
   uploadedAt: string;
 };
 
-const allowedContentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime']);
+const allowedContentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
 
 export function normalizeMedia(value: unknown, existing: ContentMedia[] = []) {
   if (value === undefined) return existing;
   if (!Array.isArray(value)) throw new Error('Media attachments must be a list.');
-  if (value.length > 8) throw new Error('You can attach up to 8 photos or videos to one post.');
+  if (value.length > 8) throw new Error('You can attach up to 8 photos, videos, or documents to one post.');
   const media = value.map((item) => {
     const raw = item as Record<string, unknown>;
     const url = String(raw.url ?? '').trim();
     const contentType = String(raw.contentType ?? '').trim().toLowerCase();
-    const type = raw.type === 'video' ? 'video' : 'image';
+    const type = raw.type === 'video' ? 'video' : raw.type === 'document' ? 'document' : 'image';
     if (!url || !url.startsWith('https://')) throw new Error('Every media attachment needs a secure public URL.');
     if (!allowedContentTypes.has(contentType)) throw new Error('One of the media file types is not supported.');
     return {
@@ -35,7 +35,7 @@ export function normalizeMedia(value: unknown, existing: ContentMedia[] = []) {
       uploadedAt: String(raw.uploadedAt ?? new Date().toISOString()),
     } satisfies ContentMedia;
   });
-  if (media.length && !media.some((item) => item.isCover)) media[0].isCover = true;
+  if (media.length && !media.some((item) => item.isCover) && media.some((item) => item.type === 'image')) media.find((item) => item.type === 'image')!.isCover = true;
   let coverSeen = false;
   return media.map((item) => {
     const isCover = item.isCover && !coverSeen;

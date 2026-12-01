@@ -16,3 +16,4 @@
 - [ ] Registration starts a KES 100 Lee Tec M-Pesa STK Push using server-only LEETEC_API_KEY and LEETEC_BASE_URL values.
 - [ ] Payment status is tracked per registration, with Lee Tec status polling and admin verification controls.
 - [ ] Admins can attach calendar/event/retreat photos and videos through direct uploads, with type and size validation, captions, alt text, cover-image selection, upload progress/error states, and MongoDB media metadata; public event and retreat pages render responsive photos and playable videos without exposing upload credentials, and existing posts without media continue to render normally.
+- [ ] Admins can attach PDF, DOC, and DOCX calendar files through the same protected upload flow; public users can view PDFs inline and open or download PDF/Word calendar documents from event and retreat pages.
