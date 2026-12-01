@@ -115,9 +115,25 @@ async function ensureMemberRegistrationIndexes(db: Awaited<ReturnType<MongoClien
 async function ensureLegacyMembers(db: Awaited<ReturnType<typeof getDb>>) {
   if (!db) return;
   const legacyMembers = buildLegacyMembers();
-  const existing = await db.collection<Member>('members').countDocuments({ phone: { $in: legacyMembers.map((member) => member.phone) } });
-  if (existing >= legacyMembers.length) return;
-  try { await db.collection<Member>('members').bulkWrite(legacyMembers.map((member) => ({ updateOne: { filter: { $or: [{ regNo: member.regNo }, { phone: member.phone }] }, update: { $setOnInsert: member }, upsert: true } })), { ordered: false }); } catch (error) { if ((error as { code?: number }).code !== 11000) throw error; }
+  const existing = await db.collection<Member>('members').find({}, { projection: { regNo: 1, clubRegNo: 1, schoolRegNo: 1, phone: 1, name: 1 } }).toArray();
+  const seenNumbers = new Set(existing.flatMap((member) => [member.regNo, member.clubRegNo, member.schoolRegNo].flatMap((value) => typeof value === 'string' && value ? [value.trim().toUpperCase()] : [])));
+  const seenPhones = new Set(existing.map((member) => normalizeKenyanPhone(member.phone)).filter(Boolean));
+  const seenNames = new Set(existing.map((member) => member.name.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean));
+
+  for (const member of legacyMembers) {
+    const numbers = [member.regNo, member.clubRegNo].flatMap((value) => typeof value === 'string' && value ? [value.trim().toUpperCase()] : []);
+    const nameKey = member.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const phoneKey = normalizeKenyanPhone(member.phone);
+    if (numbers.some((number) => seenNumbers.has(number)) || seenPhones.has(phoneKey) || seenNames.has(nameKey)) continue;
+    try {
+      await db.collection<Member>('members').insertOne(member);
+      numbers.forEach((number) => seenNumbers.add(number));
+      seenPhones.add(phoneKey);
+      seenNames.add(nameKey);
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error;
+    }
+  }
 }
 
 export async function listMembers(includePending = false) {

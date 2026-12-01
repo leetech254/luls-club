@@ -37,11 +37,40 @@ const namesAndPhones = [
   ['Susan Wambui', '+254714122907'],
   ['Melvin Goga', '+254758037007'],
   ['Cheryne Oyuko', '0719668911'],
+  ['Victor Kipngetich', '0724359308'],
+  ['James Davidson Mukhwana', '0712729894'],
+  ['Abigail Nafula', '0798196693'],
+  ['Gerriee Malang', '0714287991'],
+  ['Marua Christopher', '0741619129'],
+  ['Mirriam Wamucii Kinguri', '0113577891'],
+  ['Joel Muchai', '0743455907'],
+  ['Gladwin Nyarichi', '0117111905'],
+  ['Susan Wambui', '0714122907'],
+  ['Assenath Nyakundi', '0790781288'],
+  ['Shani Dorine', '0113577891'],
+  ['Rosemary Makokha', '0717479386'],
+  ['Damaris Mollyne', '0706846072'],
+  ['Davidson Kiarii', '0708572612'],
+  ['Omusula Joshua', '0752882551'],
+  ['Waweru Kamau', '0718006369'],
+  ['Stephen Ooko', '0112......96'],
+  ['Rooney David Ogongo', '0769529801'],
+  ['Melvin Goga', '0758037007'],
+  ['Ruth Nkoshumu', '0726080401'],
 ] as const;
 
 export function buildLegacyMembers() {
   const excluded = new Set(earlierExecutiveNames.map((name) => name.toLowerCase().replace(/[^a-z0-9]/g, '')));
-  return namesAndPhones.filter(([name]) => !excluded.has(name.toLowerCase().replace(/[^a-z0-9]/g, ''))).map(([name, rawPhone], index): Member => {
+  const seenPhones = new Set<string>();
+  const seenNames = new Set<string>();
+  return namesAndPhones.filter(([name, rawPhone]) => {
+    const nameKey = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const phoneKey = normalizeKenyanPhone(rawPhone);
+    if (excluded.has(nameKey) || seenPhones.has(phoneKey) || seenNames.has(nameKey)) return false;
+    seenPhones.add(phoneKey);
+    seenNames.add(nameKey);
+    return true;
+  }).map(([name, rawPhone], index): Member => {
     const regNo = `LULS/LEGACY/${String(index + 1).padStart(4, '0')}/26`;
     const phone = normalizeKenyanPhone(rawPhone);
     return {
