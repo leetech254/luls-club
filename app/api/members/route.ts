@@ -43,8 +43,8 @@ export async function POST(req: Request) {
     await db.collection('registrationPayments').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     const expiryCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
     await db.collection('registrationPayments').deleteMany({ status: 'pending', $or: [{ expiresAt: { $lte: new Date() } }, { expiresAt: { $exists: false }, createdAt: { $lte: expiryCutoff.toISOString() } }] });
-    const existing = schoolRegNo ? await db.collection('members').findOne({ $or: [{ regNo: schoolRegNo }, { schoolRegNo }] }) : null;
-    if (existing) return NextResponse.json({ error: 'That school registration number is already registered.' }, { status: 409 });
+    const existing = await db.collection('members').findOne({ $or: [{ regNo: schoolRegNo }, { schoolRegNo }, { phone }] });
+    if (existing) return NextResponse.json({ error: 'That school registration number or phone number is already registered.' }, { status: 409 });
     const activePayment = schoolRegNo ? await db.collection('registrationPayments').findOne({ schoolRegNo, status: 'pending' }) : null;
     if (activePayment) return NextResponse.json({ error: 'A registration payment is already in progress for that school registration number. Complete it on the selected M-Pesa phone, then refresh the status.', requestId: activePayment.paymentRequestId, paymentStatus: 'pending', paymentMessage: 'An active payment was found. We will continue checking it automatically.' }, { status: 409 });
     const clubRegNo = await nextClubRegNo(db);

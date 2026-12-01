@@ -92,12 +92,14 @@ async function normalizeClubRegistrationNumbers(db: Awaited<ReturnType<MongoClie
 
 async function removeExactDuplicateMemberRecords(db: Awaited<ReturnType<MongoClient['db']>>) {
   const members = await db.collection<Member>('members').find({}).sort({ createdAt: 1, _id: 1 }).toArray();
-  const seen = new Set<string>();
+  const seenNumbers = new Set<string>();
+  const seenPhones = new Set<string>();
   const duplicateIds = members.filter((member) => {
-    const number = member.clubRegNo || member.regNo;
-    const identity = `${number}|${member.name.toLowerCase().replace(/[^a-z0-9]/g, '')}|${member.phone}`;
-    if (seen.has(identity)) return true;
-    seen.add(identity);
+    const numbers = [member.regNo, member.clubRegNo, member.schoolRegNo].filter((value): value is string => Boolean(value)).map((value) => value.trim().toUpperCase());
+    const phone = normalizeKenyanPhone(member.phone) || member.phone.trim();
+    if (numbers.some((number) => seenNumbers.has(number)) || (phone && seenPhones.has(phone))) return true;
+    numbers.forEach((number) => seenNumbers.add(number));
+    if (phone) seenPhones.add(phone);
     return false;
   }).map((member) => member._id).filter(Boolean);
   if (duplicateIds.length) await db.collection('members').deleteMany({ _id: { $in: duplicateIds as any[] } });
@@ -106,6 +108,8 @@ async function removeExactDuplicateMemberRecords(db: Awaited<ReturnType<MongoCli
 async function ensureMemberRegistrationIndexes(db: Awaited<ReturnType<MongoClient['db']>>) {
   await db.collection('members').createIndex({ regNo: 1 }, { unique: true });
   await db.collection('members').createIndex({ clubRegNo: 1 }, { unique: true, sparse: true });
+  await db.collection('members').createIndex({ schoolRegNo: 1 }, { unique: true, sparse: true });
+  await db.collection('members').createIndex({ phone: 1 }, { unique: true });
 }
 
 async function ensureLegacyMembers(db: Awaited<ReturnType<typeof getDb>>) {
