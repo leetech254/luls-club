@@ -3,17 +3,19 @@ import { ObjectId } from 'mongodb';
 import { getAdminSession } from '@/lib/auth';
 import { getDb } from '@/lib/data';
 import { listExecutiveLeaders, parseExecutiveBulkText } from '@/lib/leaders';
+import { executiveRoleRank, normalizeExecutiveRole } from '@/lib/leader-order';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''); }
 function clean(body: Record<string, unknown>) {
   const name = String(body.name || '').trim();
-  const role = String(body.role || '').trim();
+  const role = normalizeExecutiveRole(String(body.role || ''));
   const phone = normalizeKenyanPhone(String(body.phone || ''));
   const bio = String(body.bio || '').trim();
   const photo = String(body.photo || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
-  const sortOrder = Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0;
+  const requestedSortOrder = Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0;
+  const sortOrder = requestedSortOrder || executiveRoleRank(role);
   if (!name || !role) throw new Error('Name and leadership role are required.');
   if (phone && !/^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/.test(phone)) throw new Error('Enter a valid Kenyan leader phone number.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address or leave it blank.');
