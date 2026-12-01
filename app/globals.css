@@ -82,3 +82,11 @@ html,body{max-width:100%;overflow-x:hidden}.site-shell{width:100%;overflow:hidde
 .admin-filter-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.admin-filter-row label{display:flex;flex-direction:column;gap:7px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--muted)}.admin-filter-row select{border:1px solid var(--line);background:var(--cream);padding:12px;font:inherit;font-size:12px;letter-spacing:normal;text-transform:none;color:var(--ink)}@media(max-width:600px){.admin-filter-row{grid-template-columns:1fr}}
 
 .field input,.field select,.field textarea{font-style:normal;font-weight:500;font-family:inherit;}
+
+/* Registration deadline announcement */
+.deadline-banner{overflow:hidden;background:var(--gold);color:var(--ink);border-bottom:1px solid rgba(18,36,79,.18);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.deadline-track{display:flex;width:max-content;animation:deadline-scroll 24s linear infinite}
+.deadline-track span{display:block;padding:11px 7vw 11px 0}
+@keyframes deadline-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.deadline-track{animation:none;width:100%;justify-content:center}.deadline-track span:last-child{display:none}}
+@media(max-width:600px){.deadline-banner{font-size:10px}.deadline-track span{padding-top:10px;padding-bottom:10px}}

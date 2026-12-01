@@ -6,6 +6,7 @@ import { RetreatBell } from '@/components/RetreatBell';
 export function Shell({ children }: { children: React.ReactNode }) {
   return <div className="site-shell">
     <div className="topline"><span>LAIKIPIA UNIVERSITY</span><span>LANGUAGE · CULTURE · CONNECTION</span></div>
+    <div className="deadline-banner" role="status" aria-label="Registration deadline announcement"><div className="deadline-track"><span>Registration deadline: 15th January 2027 · Register with LULS before the deadline ↗</span><span aria-hidden="true">Registration deadline: 15th January 2027 · Register with LULS before the deadline ↗</span></div></div>
     <header className="nav-wrap">
       <Link className="brand" href="/"><img src={logoPath} alt="LULS crest" /><span><b>LULS</b><small>Language Scholars Community</small></span></Link>
       <nav><Link href="/scholars">Scholars</Link><Link href="/research">Research & updates</Link><Link href="/#events">Events</Link><a href="https://chat.whatsapp.com/GQmAeNvM95P2ht4HOsjzke?s=cl&p=a&iam=2" target="_blank" rel="noreferrer">WhatsApp group ↗</a><Link href="/account">Check account</Link><RetreatBell /><Link className="nav-cta" href="/register">Join LULS <span>↗</span></Link></nav>
