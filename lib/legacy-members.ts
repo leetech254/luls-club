@@ -1,6 +1,5 @@
 import type { Member } from '@/lib/preview';
 import { normalizeKenyanPhone } from '@/lib/leetec';
-import { earlierExecutiveNames } from '@/lib/executive-roster';
 
 const importedAt = new Date().toISOString();
 
@@ -40,8 +39,7 @@ const namesAndPhones = [
 ] as const;
 
 export function buildLegacyMembers() {
-  const excluded = new Set(earlierExecutiveNames.map((name) => name.toLowerCase().replace(/[^a-z0-9]/g, '')));
-  return namesAndPhones.filter(([name]) => !excluded.has(name.toLowerCase().replace(/[^a-z0-9]/g, ''))).map(([name, rawPhone], index): Member => {
+  return namesAndPhones.map(([name, rawPhone], index): Member => {
     const regNo = `LULS/LEGACY/${String(index + 1).padStart(4, '0')}/26`;
     const phone = normalizeKenyanPhone(rawPhone);
     return {
