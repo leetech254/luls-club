@@ -4,5 +4,9 @@ export function leaderIdentityKey(value: string) { return value.toLowerCase().re
 
 export function excludeExecutiveMembers<T extends { name: string }>(members: T[], leaders: ExecutiveLeader[]) {
   const executiveNames = new Set(leaders.map((leader) => leaderIdentityKey(leader.name)));
-  return members.filter((member) => !executiveNames.has(leaderIdentityKey(member.name)));
+  return members.filter((member) => {
+    const role = String((member as T & { role?: string }).role || '').toLowerCase();
+    const executiveRole = /chairperson|secretary|treasurer|organizing|coordinator|representative|publicity|partnership|\bcs\b|\bpcs\b/.test(role);
+    return !executiveNames.has(leaderIdentityKey(member.name)) && !executiveRole;
+  });
 }
