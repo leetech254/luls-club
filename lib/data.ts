@@ -17,7 +17,7 @@ export async function getDb() {
 
 export async function nextClubRegNo(db: Awaited<ReturnType<MongoClient['db']>>) {
   const year = new Date().getFullYear().toString().slice(-2);
-  let sequence = await db.collection('members').countDocuments({ clubRegNo: { $regex: /^LULS\/CLUB\// } }) + 1;
+  let sequence = await db.collection('members').countDocuments({}) + 1;
   let candidate = `LULS/CLUB/${String(sequence).padStart(4, '0')}/${year}`;
   while (await db.collection('members').findOne({ $or: [{ clubRegNo: candidate }, { regNo: candidate }] }, { projection: { _id: 1 } })) {
     sequence += 1;
