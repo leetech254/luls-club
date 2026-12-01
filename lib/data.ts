@@ -15,6 +15,17 @@ export async function getDb() {
   return db;
 }
 
+export async function nextClubRegNo(db: Awaited<ReturnType<MongoClient['db']>>) {
+  const year = new Date().getFullYear().toString().slice(-2);
+  let sequence = await db.collection('members').countDocuments({ clubRegNo: { $regex: /^LULS\/CLUB\// } }) + 1;
+  let candidate = `LULS/CLUB/${String(sequence).padStart(4, '0')}/${year}`;
+  while (await db.collection('members').findOne({ $or: [{ clubRegNo: candidate }, { regNo: candidate }] }, { projection: { _id: 1 } })) {
+    sequence += 1;
+    candidate = `LULS/CLUB/${String(sequence).padStart(4, '0')}/${year}`;
+  }
+  return candidate;
+}
+
 async function purgeUnpaidRegistrationRecords(db: Awaited<ReturnType<MongoClient['db']>>) {
   await db.collection('members').deleteMany({
     $or: [
@@ -51,7 +62,7 @@ export async function findMemberByIdentity(regNo: string, phone: string) {
   const db = await getDb();
   if (!db) return null;
   await ensureLegacyMembers(db);
-  const member = await db.collection<Member>('members').findOne({ regNo: normalizedRegNo, phone: normalizedPhone });
+  const member = await db.collection<Member>('members').findOne({ $and: [{ $or: [{ regNo: normalizedRegNo }, { schoolRegNo: normalizedRegNo }, { clubRegNo: normalizedRegNo }] }, { phone: normalizedPhone }] });
   return member ? { ...member, _id: member._id?.toString() } : null;
 }
 
@@ -65,6 +76,6 @@ export async function findMemberByLookup(value: string) {
   await ensureLegacyMembers(db);
   const exactName = await db.collection<Member>('members').findOne({ name: { $regex: `^${escapedName}$`, $options: 'i' } });
   if (exactName) return { ...exactName, _id: exactName._id?.toString() };
-  const member = await db.collection<Member>('members').findOne({ $or: [{ regNo: normalizedRegNo }, { phone: normalizedPhone }, { name: { $regex: escapedName, $options: 'i' } }] });
+  const member = await db.collection<Member>('members').findOne({ $or: [{ regNo: normalizedRegNo }, { schoolRegNo: normalizedRegNo }, { clubRegNo: normalizedRegNo }, { phone: normalizedPhone }, { name: { $regex: escapedName, $options: 'i' } }] });
   return member ? { ...member, _id: member._id?.toString() } : null;
 }

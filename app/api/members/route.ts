@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { findMemberByIdentity, findMemberByLookup, getDb } from '@/lib/data';
+import { findMemberByIdentity, findMemberByLookup, getDb, nextClubRegNo } from '@/lib/data';
 import { startMpesaPrompt, normalizeKenyanPhone } from '@/lib/leetec';
 import { maskPhone } from '@/lib/privacy';
 
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''); }
-const regNoPattern = /^[A-Z]{2,5}\/[A-Z]{2,8}\/[0-9]{3,8}\/[0-9]{2}$/;
+const regNoPattern = /^[A-Z]{2,5}\/[A-Z0-9]{2,12}\/[0-9]{3,8}\/[0-9]{2}$/;
 const kenyanMobilePattern = /^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/;
 
 export async function GET(req: Request) {
@@ -20,19 +20,19 @@ export async function GET(req: Request) {
     const db = await getDb();
     if (db) await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { status: membershipStatus } });
   }
-  return NextResponse.json({ registered: true, member: { regNo: member.regNo, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt } });
+  return NextResponse.json({ registered: true, member: { regNo: member.regNo, schoolRegNo: member.schoolRegNo || null, clubRegNo: member.clubRegNo || member.regNo, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt } });
 }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const required = ['regNo', 'name', 'phone', 'mpesaPhone', 'email', 'level', 'role', 'interests', 'bio'];
+    const required = ['schoolRegNo', 'name', 'phone', 'mpesaPhone', 'email', 'level', 'role', 'interests', 'bio'];
     for (const key of required) if (!String(body[key] || '').trim()) return NextResponse.json({ error: `${key === 'mpesaPhone' ? 'M-Pesa STK Push number' : key} is required.` }, { status: 400 });
 
-    const regNo = String(body.regNo).trim().toUpperCase();
+    const schoolRegNo = String(body.schoolRegNo || body.regNo || '').trim().toUpperCase();
     const phone = normalizeKenyanPhone(String(body.phone));
     const mpesaPhone = normalizeKenyanPhone(String(body.mpesaPhone));
-    if (!regNoPattern.test(regNo)) return NextResponse.json({ error: 'Use a registration number like ED/ART/1158/25.' }, { status: 400 });
+    if (!regNoPattern.test(schoolRegNo)) return NextResponse.json({ error: 'Use a format like ED/ART/1158/25 or LULS/LEGACY/0004/26.' }, { status: 400 });
     if (!kenyanMobilePattern.test(phone)) return NextResponse.json({ error: 'Enter a valid Kenyan contact number, for example 0116 123 456, 0723 456 789, or 254723456789.' }, { status: 400 });
     if (!kenyanMobilePattern.test(mpesaPhone)) return NextResponse.json({ error: 'Enter a valid Kenyan M-Pesa number, for example 0116 123 456, 0723 456 789, or 254723456789.' }, { status: 400 });
 
@@ -41,18 +41,21 @@ export async function POST(req: Request) {
     await db.collection('registrationPayments').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     const expiryCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
     await db.collection('registrationPayments').deleteMany({ status: 'pending', $or: [{ expiresAt: { $lte: new Date() } }, { expiresAt: { $exists: false }, createdAt: { $lte: expiryCutoff.toISOString() } }] });
-    const existing = await db.collection('members').findOne({ regNo });
-    if (existing) return NextResponse.json({ error: 'That registration number is already registered.' }, { status: 409 });
-    const activePayment = await db.collection('registrationPayments').findOne({ regNo, status: 'pending' });
-    if (activePayment) return NextResponse.json({ error: 'A registration payment is already in progress for that registration number. Complete it on the selected M-Pesa phone, then refresh the status.', requestId: activePayment.paymentRequestId, paymentStatus: 'pending', paymentMessage: 'An active payment was found. We will continue checking it automatically.' }, { status: 409 });
+    const existing = schoolRegNo ? await db.collection('members').findOne({ $or: [{ regNo: schoolRegNo }, { schoolRegNo }] }) : null;
+    if (existing) return NextResponse.json({ error: 'That school registration number is already registered.' }, { status: 409 });
+    const activePayment = schoolRegNo ? await db.collection('registrationPayments').findOne({ schoolRegNo, status: 'pending' }) : null;
+    if (activePayment) return NextResponse.json({ error: 'A registration payment is already in progress for that school registration number. Complete it on the selected M-Pesa phone, then refresh the status.', requestId: activePayment.paymentRequestId, paymentStatus: 'pending', paymentMessage: 'An active payment was found. We will continue checking it automatically.' }, { status: 409 });
+    const clubRegNo = await nextClubRegNo(db);
 
     const name = String(body.name).trim();
-    const prompt = await startMpesaPrompt({ phone: mpesaPhone, regNo, name });
+    const prompt = await startMpesaPrompt({ phone: mpesaPhone, regNo: clubRegNo, name });
     if (!prompt.accepted) return NextResponse.json({ error: prompt.error || 'Unable to start the M-Pesa prompt.' }, { status: 503 });
 
     const payment = {
       type: 'registration',
-      regNo,
+      regNo: clubRegNo,
+      clubRegNo,
+      schoolRegNo: schoolRegNo || undefined,
       name,
       email: String(body.email).trim().toLowerCase(),
       phone,
@@ -72,10 +75,31 @@ export async function POST(req: Request) {
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     };
     await db.collection('registrationPayments').createIndex({ regNo: 1 }, { unique: true });
-    await db.collection('registrationPayments').replaceOne({ regNo }, payment, { upsert: true });
-    return NextResponse.json({ ok: true, paymentStarted: true, message: `M-Pesa prompt sent to ${mpesaPhone}. The member account will be created only after the KES 100 payment succeeds.`, requestId: prompt.requestId }, { status: 201 });
+    await db.collection('registrationPayments').replaceOne({ regNo: clubRegNo }, payment, { upsert: true });
+    return NextResponse.json({ ok: true, paymentStarted: true, clubRegNo, schoolRegNo: schoolRegNo || null, message: `M-Pesa prompt sent to ${mpesaPhone}. Your LULS club number is ${clubRegNo}. The member account will be created only after the KES 100 payment succeeds.`, requestId: prompt.requestId }, { status: 201 });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: 'Unable to start registration payment right now.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json() as { regNo?: string; phone?: string; email?: string };
+    const regNo = String(body.regNo || '').trim().toUpperCase();
+    const phone = normalizeKenyanPhone(String(body.phone || ''));
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!regNo || !phone) return NextResponse.json({ error: 'Enter your school or LULS club number and contact phone number.' }, { status: 400 });
+    if (!kenyanMobilePattern.test(phone)) return NextResponse.json({ error: 'Enter the same valid Kenyan contact phone used during registration.' }, { status: 400 });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
+    const db = await getDb();
+    if (!db) return NextResponse.json({ error: 'The member database is not configured yet.' }, { status: 503 });
+    const member = await db.collection('members').findOne({ $and: [{ $or: [{ regNo }, { schoolRegNo: regNo }, { clubRegNo: regNo }] }, { phone }] });
+    if (!member) return NextResponse.json({ error: 'We could not verify those details. Use the exact registration number and contact phone saved on the account.' }, { status: 403 });
+    const now = new Date().toISOString();
+    await db.collection('members').updateOne({ _id: member._id }, { $set: { email, emailUpdatedAt: now } });
+    return NextResponse.json({ ok: true, email, message: 'Email updated. Future LULS event, retreat, research, and community updates will use this address.' });
+  } catch {
+    return NextResponse.json({ error: 'Unable to update the member email right now.' }, { status: 500 });
   }
 }

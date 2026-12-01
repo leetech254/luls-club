@@ -18,7 +18,9 @@ async function createPaidMember(db: NonNullable<Awaited<ReturnType<typeof getDb>
   if (!member) {
     const candidate = {
       slug: `${payment.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${Date.now().toString().slice(-5)}`,
-      regNo: payment.regNo,
+      regNo: payment.clubRegNo || payment.regNo,
+      clubRegNo: payment.clubRegNo || payment.regNo,
+      schoolRegNo: payment.schoolRegNo || undefined,
       name: payment.name,
       email: payment.email,
       phone: payment.phone,
@@ -43,7 +45,7 @@ async function createPaidMember(db: NonNullable<Awaited<ReturnType<typeof getDb>
       member = candidate;
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
-      member = await db.collection('members').findOne({ regNo: payment.regNo });
+      member = await db.collection('members').findOne({ regNo: payment.clubRegNo || payment.regNo });
     }
   } else {
     await db.collection('members').updateOne({ regNo: payment.regNo }, { $set: { status: 'approved', paymentStatus: 'paid', paymentReceipt: receipt, paidAt } });
@@ -74,7 +76,7 @@ export async function GET(req: Request) {
 
     if (!member) {
       const pendingRegNo = (lookup || regNo).trim().toUpperCase();
-      const payment = db && pendingRegNo ? await db.collection('registrationPayments').findOne({ regNo: pendingRegNo, status: 'pending' }) : null;
+      const payment = db && pendingRegNo ? await db.collection('registrationPayments').findOne({ $or: [{ regNo: pendingRegNo }, { schoolRegNo: pendingRegNo }], status: 'pending' }) : null;
       if (!payment) return NextResponse.json({ error: 'Member account not found.' }, { status: 404 });
       const result = await getMpesaStatus(payment.paymentRequestId);
       const normalized = paymentState(result.status);
@@ -90,7 +92,7 @@ export async function GET(req: Request) {
       const paidMember = await createPaidMember(db!, payment, paymentReceipt, paidAt);
       await db!.collection('registrationPayments').deleteOne({ regNo: payment.regNo });
       const emailStatus = await sendWelcomeEmail(db!, paidMember, paymentReceipt, paidAt);
-      return NextResponse.json({ paymentStatus: 'paid', membershipStatus: 'approved', providerConfigured: true, providerStatus: result.status, receipt: paymentReceipt || null, emailStatus });
+      return NextResponse.json({ paymentStatus: 'paid', membershipStatus: 'approved', clubRegNo: paidMember.clubRegNo || paidMember.regNo, schoolRegNo: paidMember.schoolRegNo || null, providerConfigured: true, providerStatus: result.status, receipt: paymentReceipt || null, emailStatus });
     }
 
     if (!member.paymentRequestId) return NextResponse.json({ paymentStatus: member.paymentStatus, membershipStatus: member.paymentStatus === 'paid' ? 'approved' : member.status, paymentMessage: 'No active M-Pesa payment prompt was found.' });
@@ -107,7 +109,7 @@ export async function GET(req: Request) {
       await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { paymentStatus: normalized, paymentReceipt, ...(paidAt ? { paidAt } : {}), ...(normalized === 'paid' ? { status: 'approved' } : {}) } });
       if (normalized === 'paid') emailStatus = await sendWelcomeEmail(db, { ...member, paymentStatus: 'paid', status: 'approved', paymentReceipt, paidAt }, paymentReceipt, paidAt || new Date().toISOString());
     }
-    return NextResponse.json({ paymentStatus: normalized, membershipStatus: normalized === 'paid' ? 'approved' : member.status, providerStatus: result.status, providerConfigured: result.configured, receipt: paymentReceipt || null, emailStatus });
+    return NextResponse.json({ paymentStatus: normalized, membershipStatus: normalized === 'paid' ? 'approved' : member.status, clubRegNo: member.clubRegNo || member.regNo, schoolRegNo: member.schoolRegNo || null, providerStatus: result.status, providerConfigured: result.configured, receipt: paymentReceipt || null, emailStatus });
   } catch {
     return NextResponse.json({ error: 'Unable to check M-Pesa payment status.' }, { status: 500 });
   }

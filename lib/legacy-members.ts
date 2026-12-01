@@ -45,6 +45,7 @@ export function buildLegacyMembers() {
     return {
       slug: `legacy-${String(index + 1).padStart(4, '0')}`,
       regNo,
+      clubRegNo: regNo,
       name,
       email: '',
       phone,
