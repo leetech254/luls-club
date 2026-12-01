@@ -16,7 +16,9 @@ export async function getDb() {
   await purgeExecutiveMemberRecords(db);
   await ensureMemberIdentifiers(db);
   await ensureLegacyMembers(db);
+  await removeExactDuplicateMemberRecords(db);
   await normalizeClubRegistrationNumbers(db);
+  await ensureMemberRegistrationIndexes(db);
   return db;
 }
 
@@ -88,12 +90,29 @@ async function normalizeClubRegistrationNumbers(db: Awaited<ReturnType<MongoClie
   }
 }
 
+async function removeExactDuplicateMemberRecords(db: Awaited<ReturnType<MongoClient['db']>>) {
+  const members = await db.collection<Member>('members').find({}).sort({ createdAt: 1, _id: 1 }).toArray();
+  const seen = new Set<string>();
+  const duplicateIds = members.filter((member) => {
+    const number = member.clubRegNo || member.regNo;
+    const identity = `${number}|${member.name.toLowerCase().replace(/[^a-z0-9]/g, '')}|${member.phone}`;
+    if (seen.has(identity)) return true;
+    seen.add(identity);
+    return false;
+  }).map((member) => member._id).filter(Boolean);
+  if (duplicateIds.length) await db.collection('members').deleteMany({ _id: { $in: duplicateIds as any[] } });
+}
+
+async function ensureMemberRegistrationIndexes(db: Awaited<ReturnType<MongoClient['db']>>) {
+  await db.collection('members').createIndex({ regNo: 1 }, { unique: true });
+  await db.collection('members').createIndex({ clubRegNo: 1 }, { unique: true, sparse: true });
+}
+
 async function ensureLegacyMembers(db: Awaited<ReturnType<typeof getDb>>) {
   if (!db) return;
   const legacyMembers = buildLegacyMembers();
   const existing = await db.collection<Member>('members').countDocuments({ phone: { $in: legacyMembers.map((member) => member.phone) } });
   if (existing >= legacyMembers.length) return;
-  await db.collection('members').createIndex({ regNo: 1 }, { unique: true });
   try { await db.collection<Member>('members').bulkWrite(legacyMembers.map((member) => ({ updateOne: { filter: { $or: [{ regNo: member.regNo }, { phone: member.phone }] }, update: { $setOnInsert: member }, upsert: true } })), { ordered: false }); } catch (error) { if ((error as { code?: number }).code !== 11000) throw error; }
 }
 
