@@ -6,6 +6,8 @@
 - Provide resilient curated preview data when MongoDB is not configured so the visual product remains reviewable before Vercel environment variables are added.
 - Use the supplied logo as the primary visual asset, favicon/metadata source, and page-level brand motif.
 - Provide registration validation, member status handling, approved-profile filtering, and admin CRUD-ready endpoints.
+- Store public event, retreat, calendar, photo, and video media in Vercel Blob through direct browser uploads. The server creates short-lived admin-authorized upload tokens, validates content type and size, and stores the resulting public URL plus media type, caption, and alt text in the MongoDB content post.
+- Render uploaded media on the public homepage calendar cards and event/retreat detail pages with accessible alt text, responsive images, native video controls, and social metadata when a cover image is present. Keep media optional so existing posts remain valid.
 
 ## Design
 - **Style options:** editorial academic journal (0.07); ceremonial university crest (0.06); contemporary research collective (0.08). Chosen: editorial academic journal with ceremonial crest details.

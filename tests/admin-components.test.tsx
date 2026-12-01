@@ -12,7 +12,7 @@ const member: Member = {
 };
 
 const event: PublicPost = {
-  _id: '507f1f77bcf86cd799439011', type: 'event', title: 'Language research workshop', slug: 'language-research-workshop', excerpt: 'A practical LULS workshop.', body: 'Bring your questions.', tags: ['event'], author: 'LULS Desk', published: true, featured: true, createdAt: '2026-11-28T00:00:00.000Z', updatedAt: '2026-11-28T00:00:00.000Z', eventDate: 'Sunday, 29 November 2026 · 11:00 PM', eventLocation: 'Cherika pickup point', notificationSentCount: 1,
+  _id: '507f1f77bcf86cd799439011', type: 'event', title: 'Language research workshop', slug: 'language-research-workshop', excerpt: 'A practical LULS workshop.', body: 'Bring your questions.', tags: ['event'], author: 'LULS Desk', published: true, featured: true, createdAt: '2026-11-28T00:00:00.000Z', updatedAt: '2026-11-28T00:00:00.000Z', eventDate: 'Sunday, 29 November 2026 · 11:00 PM', eventLocation: 'Cherika pickup point', notificationSentCount: 1, media: [{ url: 'https://example.com/luls-workshop.jpg', type: 'image', contentType: 'image/jpeg', name: 'Workshop photo', alt: 'LULS workshop', caption: 'Students sharing language research.', isCover: true, uploadedAt: '2026-11-28T00:00:00.000Z' }],
 };
 
 test('content manager renders event and retreat publishing controls', () => {
@@ -21,6 +21,8 @@ test('content manager renders event and retreat publishing controls', () => {
   assert.match(html, /Retreat announcement/);
   assert.match(html, /notify again/);
   assert.match(html, /Cherika pickup point/);
+  assert.match(html, /Photos and videos/);
+  assert.match(html, /1 file/);
 });
 
 test('admin dashboard renders all member filter controls and confirmed retreat metrics', () => {

@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/data';
+import type { ContentMedia } from '@/lib/media';
 
 export type ContentType = 'research' | 'update' | 'event' | 'retreat';
 export type PublicPost = {
@@ -15,6 +16,7 @@ export type PublicPost = {
   featured: boolean;
   eventDate?: string;
   eventLocation?: string;
+  media?: ContentMedia[];
   notificationSentAt?: string;
   notificationSentCount?: number;
   notificationFailedCount?: number;

@@ -3,6 +3,7 @@ import { getAdminSession } from '@/lib/auth';
 import { getDb } from '@/lib/data';
 import { findPostById, listPosts, type ContentType, type PublicPost } from '@/lib/content';
 import { ObjectId } from 'mongodb';
+import { normalizeMedia } from '@/lib/media';
 
 const types: ContentType[] = ['research', 'update', 'event', 'retreat'];
 const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
@@ -14,6 +15,7 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   const author = String(body.author ?? existing?.author ?? 'LULS Research Desk').trim();
   const eventDate = String(body.eventDate ?? existing?.eventDate ?? '').trim();
   const eventLocation = String(body.eventLocation ?? existing?.eventLocation ?? '').trim();
+  const media = normalizeMedia(body.media, existing?.media);
   const tags = String(body.tags ?? existing?.tags?.join(',') ?? '').split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 8);
   const slug = slugify(String(body.slug ?? existing?.slug ?? title));
   if (!title || title.length < 4) throw new Error('Add a clear post title.');
@@ -22,7 +24,7 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   if ((type === 'event' || type === 'retreat') && !eventDate) throw new Error('Add the event or retreat date.');
   if ((type === 'event' || type === 'retreat') && !eventLocation) throw new Error('Add the event or retreat location.');
   if (!slug) throw new Error('A usable post link could not be created.');
-  return { title, type, excerpt, body: contentBody, author: author || 'LULS Research Desk', tags, slug, eventDate: eventDate || undefined, eventLocation: eventLocation || undefined, published: body.published === undefined ? (existing?.published ?? false) : Boolean(body.published), featured: body.featured === undefined ? (existing?.featured ?? false) : Boolean(body.featured) };
+  return { title, type, excerpt, body: contentBody, author: author || 'LULS Research Desk', tags, slug, eventDate: eventDate || undefined, eventLocation: eventLocation || undefined, media, published: body.published === undefined ? (existing?.published ?? false) : Boolean(body.published), featured: body.featured === undefined ? (existing?.featured ?? false) : Boolean(body.featured) };
 }
 
 export async function GET() {
