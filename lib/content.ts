@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { unstable_noStore as noStore } from 'next/cache';
 import { getDb } from '@/lib/data';
 import type { ContentMedia } from '@/lib/media';
 
@@ -48,6 +49,7 @@ function serialize(post: PublicPost & { _id?: ObjectId | string }): PublicPost {
 }
 
 export async function listPosts(options: { type?: ContentType; publishedOnly?: boolean } = {}) {
+  noStore();
   const db = await getDb();
   if (!db) return [] as PublicPost[];
   await ensureStarterPosts(db);
@@ -59,6 +61,7 @@ export async function listPosts(options: { type?: ContentType; publishedOnly?: b
 }
 
 export async function findPost(type: ContentType, slug: string, publishedOnly = true) {
+  noStore();
   const db = await getDb();
   if (!db) return null;
   const query: Record<string, unknown> = { type, slug };
@@ -68,6 +71,7 @@ export async function findPost(type: ContentType, slug: string, publishedOnly = 
 }
 
 export async function findPostById(id: string) {
+  noStore();
   const db = await getDb();
   if (!db || !ObjectId.isValid(id)) return null;
   const post = await db.collection<any>('contentPosts').findOne({ _id: new ObjectId(id) });

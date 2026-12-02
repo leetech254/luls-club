@@ -1,12 +1,22 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getAdminSession } from '@/lib/auth';
 import { getDb } from '@/lib/data';
-import { findPostById, listPosts, type ContentType, type PublicPost } from '@/lib/content';
+import { contentPath, findPostById, listPosts, type ContentType, type PublicPost } from '@/lib/content';
 import { ObjectId } from 'mongodb';
 import { normalizeMedia } from '@/lib/media';
 
 const types: ContentType[] = ['research', 'update', 'event', 'retreat'];
 const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+function invalidateContent(post?: Pick<PublicPost, 'type' | 'slug'>) {
+  revalidatePath('/');
+  revalidatePath('/research');
+  revalidatePath('/updates');
+  revalidatePath('/events');
+  revalidatePath('/retreat');
+  revalidatePath('/retreats');
+  if (post) revalidatePath(contentPath(post));
+}
 function clean(body: Record<string, unknown>, existing?: PublicPost) {
   const title = String(body.title ?? existing?.title ?? '').trim();
   const type = String(body.type ?? existing?.type ?? 'research') as ContentType;
@@ -44,6 +54,7 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const post = { ...values, createdAt: now, updatedAt: now };
     const result = await db.collection('contentPosts').insertOne(post);
+    invalidateContent(post);
     return NextResponse.json({ ok: true, post: { ...post, _id: result.insertedId.toString() } }, { status: 201 });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Unable to create post.' }, { status: 400 }); }
 }
@@ -62,6 +73,8 @@ export async function PATCH(request: Request) {
     if (duplicate) return NextResponse.json({ error: 'Another post already uses this section and link.' }, { status: 409 });
     const update = { ...values, updatedAt: new Date().toISOString() };
     await db.collection('contentPosts').updateOne({ _id: new ObjectId(id) }, { $set: update });
+    invalidateContent(existing);
+    invalidateContent(update);
     return NextResponse.json({ ok: true, post: { ...existing, ...update, _id: id } });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Unable to update post.' }, { status: 400 }); }
 }
@@ -75,6 +88,7 @@ export async function DELETE(request: Request) {
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
     const result = await db.collection('contentPosts').deleteOne({ _id: new ObjectId(body.id) });
     if (!result.deletedCount) return NextResponse.json({ error: 'Post not found.' }, { status: 404 });
+    invalidateContent();
     return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: 'Unable to delete post.' }, { status: 400 }); }
 }
