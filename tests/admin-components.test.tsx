@@ -40,9 +40,13 @@ test('admin dashboard renders all member filter controls and confirmed retreat m
 });
 
 test('legacy member study categories are recognized as years', () => {
-  assert.equal(getMemberYear({ year: '', level: 'Year 3' }), 'Year 3');
-  assert.equal(getMemberYear({ year: undefined, level: 'Year 2' }), 'Year 2');
+  for (const category of ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Postgraduate']) {
+    assert.equal(getMemberYear({ year: '', level: category }), category);
+  }
+  assert.equal(getMemberYear({ year: undefined, level: '  yEaR 2  ' }), 'Year 2');
   assert.equal(getMemberYear({ year: '', level: 'English' }), '');
+  assert.equal(getMemberYear({ year: '', level: 'Year 5' }), '');
+  assert.equal(getMemberYear({ year: 'Year 4', level: 'Year 2' }), 'Year 4');
   assert.equal(getMemberYear({ year: 'Postgraduate', level: 'English' }), 'Postgraduate');
   const html = renderToStaticMarkup(<AdminMemberManager initialMembers={[{ ...member, name: 'Virginia Irungu', regNo: 'ED/ART/0716/24', year: undefined, level: 'Year 3' }]} />);
   assert.match(html, /Virginia Irungu/);
