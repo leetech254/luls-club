@@ -26,6 +26,7 @@ async function createPaidMember(db: NonNullable<Awaited<ReturnType<typeof getDb>
       phone: payment.phone,
       paymentPhone: payment.paymentPhone,
       level: payment.level,
+      year: payment.year || payment.level,
       role: 'LULS member',
       interests: payment.interests,
       bio: payment.bio,
@@ -48,8 +49,20 @@ async function createPaidMember(db: NonNullable<Awaited<ReturnType<typeof getDb>
       member = await db.collection('members').findOne({ regNo: payment.clubRegNo || payment.regNo });
     }
   } else {
-    await db.collection('members').updateOne({ regNo: payment.regNo }, { $set: { status: 'approved', paymentStatus: 'paid', paymentReceipt: receipt, paidAt } });
-    member = { ...member, status: 'approved', paymentStatus: 'paid', paymentReceipt: receipt, paidAt };
+    const registrationDetails = {
+      ...(payment.schoolRegNo ? { schoolRegNo: payment.schoolRegNo } : {}),
+      ...(payment.name ? { name: payment.name } : {}),
+      ...(payment.email ? { email: payment.email } : {}),
+      ...(payment.phone ? { phone: payment.phone } : {}),
+      ...(payment.paymentPhone ? { paymentPhone: payment.paymentPhone } : {}),
+      ...(payment.level ? { level: payment.level } : {}),
+      ...((payment.year || payment.level) ? { year: payment.year || payment.level } : {}),
+      ...(Array.isArray(payment.interests) && payment.interests.length ? { interests: payment.interests } : {}),
+      ...(payment.bio ? { bio: payment.bio } : {}),
+    };
+    const paidDetails = { ...registrationDetails, status: 'approved', paymentStatus: 'paid', paymentReceipt: receipt, paidAt };
+    await db.collection('members').updateOne({ regNo: payment.regNo }, { $set: paidDetails });
+    member = { ...member, ...paidDetails };
   }
   return member;
 }
