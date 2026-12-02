@@ -1,5 +1,5 @@
 import type { Member } from '@/lib/preview';
-import { contentPath, type PublicPost } from '@/lib/content';
+import { contentPath, type ContentType, type PublicPost } from '@/lib/content';
 
 function escapeHtml(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] || character);
@@ -8,6 +8,13 @@ function escapeHtml(value: unknown) {
 function config() {
   return { apiKey: process.env.RESEND_API_KEY || '', from: process.env.EMAIL_FROM || '', replyTo: process.env.EMAIL_REPLY_TO || '' };
 }
+
+const contentEmailTemplates: Record<ContentType, { label: string; subjectLabel: string; intro: string; cta: string }> = {
+  event: { label: 'LULS EVENT', subjectLabel: 'Event', intro: 'A new LULS event has been published for the community.', cta: 'View event details' },
+  retreat: { label: 'LULS RETREAT', subjectLabel: 'Retreat', intro: 'A new LULS retreat announcement has been published for members.', cta: 'View retreat details' },
+  research: { label: 'LULS RESEARCH', subjectLabel: 'Research post', intro: 'A new LULS research post is available from the public knowledge desk.', cta: 'Read the research post' },
+  update: { label: 'LULS COMMUNITY UPDATE', subjectLabel: 'Community update', intro: 'A new LULS community update is available for you.', cta: 'Read the community update' },
+};
 
 export async function sendPaymentWelcomeEmail(member: Member, receipt?: string) {
   const { apiKey, from, replyTo } = config();
@@ -121,19 +128,19 @@ export async function sendContentAnnouncementEmail(member: Member, post: PublicP
   if (!apiKey || !from) return { sent: false as const, configured: false as const, error: 'Email is not configured. Add RESEND_API_KEY and EMAIL_FROM in Vercel.' };
   if (!member.email) return { sent: false as const, configured: true as const, error: 'Member email address is missing.' };
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://luls-club.leetec.online';
-  const kind = post.type === 'retreat' ? 'Retreat' : post.type === 'event' ? 'Event' : post.type === 'research' ? 'Research update' : 'Community update';
+  const template = contentEmailTemplates[post.type];
   const safeName = escapeHtml(member.name);
   const safeTitle = escapeHtml(post.title);
   const safeExcerpt = escapeHtml(post.excerpt);
   const safeDate = escapeHtml(post.eventDate || 'See event details');
   const safeLocation = escapeHtml(post.eventLocation || 'See event details');
   const path = contentPath(post);
-  const subject = `LULS ${kind}: ${post.title}`;
+  const subject = `LULS ${template.subjectLabel}: ${post.title}`;
   const isCalendarPost = post.type === 'event' || post.type === 'retreat';
   const detailText = isCalendarPost ? `\nDate: ${post.eventDate || 'See event details'}\nLocation: ${post.eventLocation || 'See event details'}` : '';
   const detailHtml = isCalendarPost ? `<div style="background:#f1eadc;padding:20px;margin:24px 0;line-height:1.9"><strong>Date:</strong> ${safeDate}<br/><strong>Location:</strong> ${safeLocation}</div>` : '';
-  const text = `Dear ${member.name},\n\n${post.title}\n\n${post.excerpt}${detailText}\n\nRead the full details: ${siteUrl}${path}\n\nLaikipia University Language Scholars Community`;
-  const html = `<div style="background:#f6f1e7;padding:32px 16px;font-family:Arial,sans-serif;color:#12244f"><div style="max-width:620px;margin:0 auto;background:#fffdf8;border:1px solid #e5ddce"><div style="background:#12244f;padding:28px 32px;color:#fffdf8"><div style="font-size:12px;letter-spacing:3px;color:#e8c36c;font-weight:700">LULS ${kind.toUpperCase()}</div><div style="font-size:18px;letter-spacing:2px;margin-top:8px">LANGUAGE SCHOLARS COMMUNITY</div></div><div style="padding:32px"><div style="color:#a07626;font-size:11px;letter-spacing:2px;font-weight:700">${kind.toUpperCase()} ANNOUNCEMENT</div><h1 style="font-family:Georgia,serif;font-size:32px;margin:14px 0;color:#12244f">${safeTitle}</h1><p style="font-size:16px;line-height:1.7;color:#546076">Dear ${safeName}, ${safeExcerpt}</p>${detailHtml}<a href="${escapeHtml(`${siteUrl}${path}`)}" style="display:inline-block;background:#c9962e;color:#12244f;padding:14px 18px;text-decoration:none;font-weight:700">View full details</a><p style="font-size:14px;line-height:1.7;color:#546076;margin-top:28px">Laikipia University Language Scholars Community</p></div></div></div>`;
+  const text = `Dear ${member.name},\n\n${template.intro}\n\n${post.title}\n\n${post.excerpt}${detailText}\n\n${template.cta}: ${siteUrl}${path}\n\nLaikipia University Language Scholars Community`;
+  const html = `<div style="background:#f6f1e7;padding:32px 16px;font-family:Arial,sans-serif;color:#12244f"><div style="max-width:620px;margin:0 auto;background:#fffdf8;border:1px solid #e5ddce"><div style="background:#12244f;padding:28px 32px;color:#fffdf8"><div style="font-size:12px;letter-spacing:3px;color:#e8c36c;font-weight:700">${template.label}</div><div style="font-size:18px;letter-spacing:2px;margin-top:8px">LANGUAGE SCHOLARS COMMUNITY</div></div><div style="padding:32px"><div style="color:#a07626;font-size:11px;letter-spacing:2px;font-weight:700">${template.subjectLabel.toUpperCase()}</div><h1 style="font-family:Georgia,serif;font-size:32px;margin:14px 0;color:#12244f">${safeTitle}</h1><p style="font-size:16px;line-height:1.7;color:#546076">Dear ${safeName}, ${template.intro}</p><p style="font-size:16px;line-height:1.7;color:#546076">${safeExcerpt}</p>${detailHtml}<a href="${escapeHtml(`${siteUrl}${path}`)}" style="display:inline-block;background:#c9962e;color:#12244f;padding:14px 18px;text-decoration:none;font-weight:700">${template.cta}</a><p style="font-size:14px;line-height:1.7;color:#546076;margin-top:28px">Laikipia University Language Scholars Community</p></div></div></div>`;
   const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `luls-content/${post.slug}/${member.regNo}`.slice(0, 256) };
   const payload: Record<string, unknown> = { from, to: [member.email], subject, html, text };
   if (replyTo) payload.reply_to = replyTo;
