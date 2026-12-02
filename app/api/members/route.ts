@@ -106,7 +106,7 @@ export async function PATCH(req: Request) {
       const duplicate = await db.collection('members').findOne({ schoolRegNo, _id: { $ne: member._id } });
       if (duplicate) return NextResponse.json({ error: 'That school registration number is already linked to another member.' }, { status: 409 });
     }
-    const update = { ...(email ? { email, emailUpdatedAt: now } : {}), ...(schoolRegNo ? { schoolRegNo } : {}), ...(year ? { year } : {}) };
+    const update = { ...(email ? { email, emailUpdatedAt: now } : {}), ...(schoolRegNo ? { schoolRegNo } : {}), ...(year ? { year } : {}), emailUpdateAt: now };
     await db.collection('members').updateOne({ _id: member._id }, { $set: update });
     const confirmationEmail = email || member.email;
     let emailStatus: 'sent' | 'failed' | 'not_configured' | 'not_requested' = 'not_requested';

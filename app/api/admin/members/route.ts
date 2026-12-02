@@ -3,6 +3,8 @@ import { getDb, listMembers } from '@/lib/data';
 import { getAdminSession } from '@/lib/auth';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
+import { sendMemberEmailUpdateConfirmation } from '@/lib/email';
+import type { Member } from '@/lib/preview';
 
 const regNoPattern = /^[A-Z]{2,5}\/[A-Z]{2,8}\/[0-9]{3,8}\/[0-9]{2}$/;
 const phonePattern = /^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/;
@@ -72,9 +74,16 @@ export async function PATCH(req: Request) {
     const duplicate = await db.collection('members').findOne({ $and: [{ regNo: { $ne: originalRegNo } }, { $or: [{ regNo: member.regNo }, ...(member.schoolRegNo ? [{ schoolRegNo: member.schoolRegNo }] : [])] }] });
     if (duplicate) return NextResponse.json({ error: 'That registration number or school registration number is already in use.' }, { status: 409 });
     const now = new Date().toISOString();
-    const update = { ...member, ...(member.paymentStatus === 'paid' ? { paidAt: String(body.paidAt || now) } : { paidAt: null }) };
+    const update = { ...member, ...(member.paymentStatus === 'paid' ? { paidAt: String(body.paidAt || now) } : { paidAt: null }), emailUpdateAt: now };
     const result = await db.collection('members').updateOne({ regNo: originalRegNo }, { $set: update });
     if (!result.matchedCount) return NextResponse.json({ error: 'Member not found.' }, { status: 404 });
-    return NextResponse.json({ ok: true, member: { ...update, regNo: member.regNo } });
+    const updatedMember = { ...member, ...update, regNo: member.regNo } as unknown as Member;
+    let emailStatus: 'sent' | 'failed' | 'not_configured' | 'not_requested' = 'not_requested';
+    if (updatedMember.email) {
+      const confirmation = await sendMemberEmailUpdateConfirmation(updatedMember);
+      emailStatus = confirmation.sent ? 'sent' : confirmation.configured ? 'failed' : 'not_configured';
+      await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { emailUpdateConfirmationStatus: emailStatus, ...(confirmation.id ? { emailUpdateConfirmationId: confirmation.id, emailUpdateConfirmationSentAt: new Date().toISOString() } : {}) } });
+    }
+    return NextResponse.json({ ok: true, member: { ...update, regNo: member.regNo }, emailStatus, message: emailStatus === 'sent' ? 'Member details saved and a confirmation email was sent.' : 'Member details saved successfully.' });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Unable to update member.' }, { status: 400 }); }
 }
