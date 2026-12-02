@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const db = await getDb();
     if (db) await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { status: membershipStatus } });
   }
-  return NextResponse.json({ registered: true, member: { regNo: member.regNo, schoolRegNo: member.schoolRegNo || null, clubRegNo: member.clubRegNo || member.regNo, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt } });
+  return NextResponse.json({ registered: true, member: { regNo: member.regNo, schoolRegNo: member.schoolRegNo || null, clubRegNo: member.clubRegNo || member.regNo, year: member.year || null, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt, profileComplete: Boolean(member.email?.includes('@') && member.schoolRegNo?.trim() && member.year?.trim()) } });
 }
 
 export async function POST(req: Request) {
@@ -87,23 +87,39 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const body = await req.json() as { regNo?: string; phone?: string; email?: string };
+    const body = await req.json() as { regNo?: string; phone?: string; email?: string; schoolRegNo?: string; year?: string };
     const regNo = String(body.regNo || '').trim().toUpperCase();
     const phone = normalizeKenyanPhone(String(body.phone || ''));
     const email = String(body.email || '').trim().toLowerCase();
+    const schoolRegNo = String(body.schoolRegNo || '').trim().toUpperCase();
+    const year = String(body.year || '').trim();
     if (!regNo || !phone) return NextResponse.json({ error: 'Enter your school or LULS club number and contact phone number.' }, { status: 400 });
     if (!kenyanMobilePattern.test(phone)) return NextResponse.json({ error: 'Enter the same valid Kenyan contact phone used during registration.' }, { status: 400 });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
+    if (!email && !schoolRegNo && !year) return NextResponse.json({ error: 'Add an email, school registration number, or year to update.' }, { status: 400 });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The member database is not configured yet.' }, { status: 503 });
     const member = await db.collection('members').findOne({ $and: [{ $or: [{ regNo }, { schoolRegNo: regNo }, { clubRegNo: regNo }] }, { phone }] });
     if (!member) return NextResponse.json({ error: 'We could not verify those details. Use the exact registration number and contact phone saved on the account.' }, { status: 403 });
     const now = new Date().toISOString();
-    await db.collection('members').updateOne({ _id: member._id }, { $set: { email, emailUpdatedAt: now } });
-    const confirmation = await sendMemberEmailUpdateConfirmation({ ...member, email, emailUpdatedAt: now } as unknown as Member);
-    await db.collection('members').updateOne({ _id: member._id }, { $set: { emailUpdateConfirmationStatus: confirmation.sent ? 'sent' : confirmation.configured ? 'failed' : 'not_configured', ...(confirmation.id ? { emailUpdateConfirmationId: confirmation.id, emailUpdateConfirmationSentAt: new Date().toISOString() } : {}) } });
-    return NextResponse.json({ ok: true, email, emailStatus: confirmation.sent ? 'sent' : confirmation.configured ? 'failed' : 'not_configured', message: confirmation.sent ? 'Email updated. A confirmation email was sent, and future LULS updates will use this address.' : 'Email updated. Future LULS updates will use this address; confirmation delivery is waiting for email provider configuration.' });
+    if (schoolRegNo && schoolRegNo !== member.schoolRegNo) {
+      const duplicate = await db.collection('members').findOne({ schoolRegNo, _id: { $ne: member._id } });
+      if (duplicate) return NextResponse.json({ error: 'That school registration number is already linked to another member.' }, { status: 409 });
+    }
+    const update = { ...(email ? { email, emailUpdatedAt: now } : {}), ...(schoolRegNo ? { schoolRegNo } : {}), ...(year ? { year } : {}) };
+    await db.collection('members').updateOne({ _id: member._id }, { $set: update });
+    const confirmationEmail = email || member.email;
+    let emailStatus: 'sent' | 'failed' | 'not_configured' | 'not_requested' = 'not_requested';
+    if (confirmationEmail) {
+      const confirmation = await sendMemberEmailUpdateConfirmation({ ...member, ...update, email: confirmationEmail } as unknown as Member);
+      emailStatus = confirmation.sent ? 'sent' : confirmation.configured ? 'failed' : 'not_configured';
+      await db.collection('members').updateOne({ _id: member._id }, { $set: { emailUpdateConfirmationStatus: emailStatus, ...(confirmation.id ? { emailUpdateConfirmationId: confirmation.id, emailUpdateConfirmationSentAt: new Date().toISOString() } : {}) } });
+    }
+    const updatedEmail = email || member.email || null;
+    const updatedSchoolRegNo = schoolRegNo || member.schoolRegNo || null;
+    const updatedYear = year || member.year || null;
+    return NextResponse.json({ ok: true, email: updatedEmail, schoolRegNo: updatedSchoolRegNo, year: updatedYear, profileComplete: Boolean(updatedEmail?.includes('@') && updatedSchoolRegNo && updatedYear), emailStatus, message: emailStatus === 'sent' ? 'Your details were updated and a confirmation email was sent.' : 'Your existing LULS member record was verified and updated successfully.' });
   } catch {
-    return NextResponse.json({ error: 'Unable to update the member email right now.' }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to update your member details right now.' }, { status: 500 });
   }
 }

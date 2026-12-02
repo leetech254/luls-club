@@ -19,7 +19,9 @@ function cleanMemberInput(body: Record<string, unknown>, fallback?: { regNo?: st
   if (!phonePattern.test(phone)) throw new Error('Enter a valid Kenyan phone number.');
   if (!phonePattern.test(paymentPhone)) throw new Error('Enter a valid M-Pesa phone number.');
   if (!paymentStatuses.includes(paymentStatus)) throw new Error('Choose a valid payment status.');
-  return { regNo, name, phone, paymentPhone, email: String(body.email || '').trim().toLowerCase(), level: String(body.level || 'Legacy registered member').trim(), role: String(body.role || 'LULS member').trim(), interests: String(body.interests || 'LULS registered member').split(',').map((item) => item.trim()).filter(Boolean), bio: String(body.bio || 'Registered LULS member.').trim(), paymentStatus, paymentAmount: 100, paymentCurrency: 'KES' as const, paymentMethod: String(body.paymentMethod || 'M-Pesa'), paymentReference: String(body.paymentReference || '').trim(), paymentReceipt: String(body.paymentReceipt || '').trim(), status: paymentStatus === 'paid' ? 'approved' as const : 'pending' as const };
+  const schoolRegNo = String(body.schoolRegNo || '').trim().toUpperCase();
+  const year = String(body.year || '').trim();
+  return { regNo, schoolRegNo: schoolRegNo || undefined, name, phone, paymentPhone, email: String(body.email || '').trim().toLowerCase(), year: year || undefined, level: String(body.level || 'Legacy registered member').trim(), role: String(body.role || 'LULS member').trim(), interests: String(body.interests || 'LULS registered member').split(',').map((item) => item.trim()).filter(Boolean), bio: String(body.bio || 'Registered LULS member.').trim(), paymentStatus, paymentAmount: 100, paymentCurrency: 'KES' as const, paymentMethod: String(body.paymentMethod || 'M-Pesa'), paymentReference: String(body.paymentReference || '').trim(), paymentReceipt: String(body.paymentReceipt || '').trim(), status: paymentStatus === 'paid' ? 'approved' as const : 'pending' as const };
 }
 
 export async function GET() {
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, imported: result.upsertedCount, existing: legacyMembers.length - result.upsertedCount, total: legacyMembers.length });
     }
     const member = cleanMemberInput(body);
-    const existing = await db.collection('members').findOne({ $or: [{ regNo: member.regNo }, { phone: member.phone }] });
+    const existing = await db.collection('members').findOne({ $or: [{ regNo: member.regNo }, { phone: member.phone }, ...(member.schoolRegNo ? [{ schoolRegNo: member.schoolRegNo }] : [])] });
     if (existing) return NextResponse.json({ error: 'A member with that registration number or phone is already registered.' }, { status: 409 });
     const now = new Date().toISOString();
     const record = { ...member, slug: `admin-${member.regNo.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-5)}`, interests: member.interests, createdAt: now, ...(member.paymentStatus === 'paid' ? { paidAt: now } : {}) };
@@ -67,10 +69,8 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ ok: true, regNo: originalRegNo, paymentStatus });
     }
     const member = cleanMemberInput(body, { regNo: originalRegNo });
-    if (member.regNo !== originalRegNo) {
-      const duplicate = await db.collection('members').findOne({ regNo: member.regNo });
-      if (duplicate) return NextResponse.json({ error: 'That new registration number is already in use.' }, { status: 409 });
-    }
+    const duplicate = await db.collection('members').findOne({ $and: [{ regNo: { $ne: originalRegNo } }, { $or: [{ regNo: member.regNo }, ...(member.schoolRegNo ? [{ schoolRegNo: member.schoolRegNo }] : [])] }] });
+    if (duplicate) return NextResponse.json({ error: 'That registration number or school registration number is already in use.' }, { status: 409 });
     const now = new Date().toISOString();
     const update = { ...member, ...(member.paymentStatus === 'paid' ? { paidAt: String(body.paidAt || now) } : { paidAt: null }) };
     const result = await db.collection('members').updateOne({ regNo: originalRegNo }, { $set: update });
