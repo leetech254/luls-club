@@ -3,6 +3,7 @@ import { findMemberByIdentity, findMemberByLookup, getDb, nextClubRegNo } from '
 import { startMpesaPrompt, normalizeKenyanPhone } from '@/lib/leetec';
 import { maskPhone } from '@/lib/privacy';
 import { sendMemberEmailUpdateConfirmation } from '@/lib/email';
+import { getMemberYear } from '@/lib/preview';
 import type { Member } from '@/lib/preview';
 
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''); }
@@ -22,7 +23,8 @@ export async function GET(req: Request) {
     const db = await getDb();
     if (db) await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { status: membershipStatus } });
   }
-  return NextResponse.json({ registered: true, member: { regNo: member.regNo, schoolRegNo: member.schoolRegNo || null, clubRegNo: member.clubRegNo || member.regNo, year: member.year || null, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt, profileFields: { email: Boolean(member.email?.includes('@')), schoolRegNo: Boolean(member.schoolRegNo?.trim()), year: Boolean(member.year?.trim()) }, profileComplete: Boolean(member.email?.includes('@') && member.schoolRegNo?.trim() && member.year?.trim()) } });
+  const memberYear = getMemberYear(member);
+  return NextResponse.json({ registered: true, member: { regNo: member.regNo, schoolRegNo: member.schoolRegNo || null, clubRegNo: member.clubRegNo || member.regNo, year: memberYear || null, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt, profileFields: { email: Boolean(member.email?.includes('@')), schoolRegNo: Boolean(member.schoolRegNo?.trim()), year: Boolean(memberYear) }, profileComplete: Boolean(member.email?.includes('@') && member.schoolRegNo?.trim() && memberYear) } });
 }
 
 export async function POST(req: Request) {

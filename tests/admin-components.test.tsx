@@ -4,9 +4,11 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AdminContentManager } from '@/components/AdminContentManager';
 import { AdminDashboard } from '@/components/AdminDashboard';
+import { AdminMemberManager } from '@/components/AdminMemberManager';
 import { ContentMedia } from '@/components/ContentMedia';
 import type { PublicPost } from '@/lib/content';
 import { sendContentAnnouncementEmail } from '@/lib/email';
+import { getMemberYear } from '@/lib/preview';
 import type { Member } from '@/lib/preview';
 
 const member: Member = {
@@ -35,6 +37,17 @@ test('admin dashboard renders all member filter controls and confirmed retreat m
   assert.match(html, /With email/);
   assert.match(html, /Retreat bookings/);
   assert.match(html, /1/);
+});
+
+test('legacy member study categories are recognized as years', () => {
+  assert.equal(getMemberYear({ year: '', level: 'Year 3' }), 'Year 3');
+  assert.equal(getMemberYear({ year: undefined, level: 'Year 2' }), 'Year 2');
+  assert.equal(getMemberYear({ year: '', level: 'English' }), '');
+  assert.equal(getMemberYear({ year: 'Postgraduate', level: 'English' }), 'Postgraduate');
+  const html = renderToStaticMarkup(<AdminMemberManager initialMembers={[{ ...member, name: 'Virginia Irungu', regNo: 'ED/ART/0716/24', year: undefined, level: 'Year 3' }]} />);
+  assert.match(html, /Virginia Irungu/);
+  assert.match(html, />Year 3</);
+  assert.doesNotMatch(html, /No year/);
 });
 
 test('public media renders PDF viewing and document download actions', () => {
