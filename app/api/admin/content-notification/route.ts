@@ -9,9 +9,9 @@ export async function POST(request: Request) {
   if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
   try {
     const body = await request.json() as { id?: string };
-    if (!body.id || !ObjectId.isValid(body.id)) return NextResponse.json({ error: 'Event or retreat post not found.' }, { status: 404 });
+    if (!body.id || !ObjectId.isValid(body.id)) return NextResponse.json({ error: 'Public post not found.' }, { status: 404 });
     const post = await findPostById(body.id);
-    if (!post || !post.published || !['event', 'retreat'].includes(post.type)) return NextResponse.json({ error: 'Publish an event or retreat post before sending notifications.' }, { status: 400 });
+    if (!post || !post.published) return NextResponse.json({ error: 'Publish the post before sending member notifications.' }, { status: 400 });
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
     const sentTo = new Set(post.notificationSentTo || []);

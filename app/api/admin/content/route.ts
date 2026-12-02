@@ -72,10 +72,16 @@ export async function PATCH(request: Request) {
     const duplicate = await db.collection('contentPosts').findOne({ type: values.type, slug: values.slug, _id: { $ne: new ObjectId(id) } });
     if (duplicate) return NextResponse.json({ error: 'Another post already uses this section and link.' }, { status: 409 });
     const update = { ...values, updatedAt: new Date().toISOString() };
-    await db.collection('contentPosts').updateOne({ _id: new ObjectId(id) }, { $set: update });
+    const contentFields = ['title', 'type', 'excerpt', 'body', 'author', 'tags', 'slug', 'eventDate', 'eventLocation', 'media', 'published'] as const;
+    const contentChanged = contentFields.some((field) => JSON.stringify(existing[field]) !== JSON.stringify(values[field]));
+    const notificationReset = contentChanged ? { notificationSentTo: [], notificationSentCount: 0, notificationFailedCount: 0 } : {};
+    await db.collection('contentPosts').updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { ...update, ...notificationReset }, ...(contentChanged ? { $unset: { notificationSentAt: '' } } : {}) },
+    );
     invalidateContent(existing);
     invalidateContent(update);
-    return NextResponse.json({ ok: true, post: { ...existing, ...update, _id: id } });
+    return NextResponse.json({ ok: true, post: { ...existing, ...update, ...notificationReset, ...(contentChanged ? { notificationSentAt: undefined } : {}), _id: id } });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Unable to update post.' }, { status: 400 }); }
 }
 
