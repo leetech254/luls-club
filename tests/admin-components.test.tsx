@@ -6,6 +6,7 @@ import { AdminContentManager } from '@/components/AdminContentManager';
 import { AdminDashboard } from '@/components/AdminDashboard';
 import { ContentMedia } from '@/components/ContentMedia';
 import type { PublicPost } from '@/lib/content';
+import { sendContentAnnouncementEmail } from '@/lib/email';
 import type { Member } from '@/lib/preview';
 
 const member: Member = {
@@ -43,4 +44,54 @@ test('public media renders PDF viewing and document download actions', () => {
   assert.match(html, /Download PDF/);
   assert.match(html, /View document/);
   assert.match(html, /Download document/);
+});
+
+test('event and retreat email templates render safe, client-friendly announcements', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalApiKey = process.env.RESEND_API_KEY;
+  const originalFrom = process.env.EMAIL_FROM;
+  const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const payloads: Array<Record<string, unknown>> = [];
+  process.env.RESEND_API_KEY = 'test-key';
+  process.env.EMAIL_FROM = 'LULS <updates@example.com>';
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://luls.example';
+  globalThis.fetch = async (_input, init) => {
+    payloads.push(JSON.parse(String(init?.body || '{}')) as Record<string, unknown>);
+    return new Response(JSON.stringify({ id: 'email-test-id' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  try {
+    const posts = [
+      { ...event, title: 'Language & research <workshop>', slug: 'language-research-workshop' },
+      { ...event, type: 'retreat' as const, title: 'LULS retreat <2026>', slug: 'luls-retreat-2026', eventLocation: 'Thomson Falls' },
+    ];
+    for (const post of posts) {
+      const result = await sendContentAnnouncementEmail(member, post);
+      assert.equal(result.sent, true);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = originalApiKey;
+    if (originalFrom === undefined) delete process.env.EMAIL_FROM; else process.env.EMAIL_FROM = originalFrom;
+    if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL; else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+  }
+
+  assert.equal(payloads.length, 2);
+  const [eventPayload, retreatPayload] = payloads;
+  assert.match(String(eventPayload.subject), /^LULS Event:/);
+  assert.match(String(retreatPayload.subject), /^LULS Retreat:/);
+  for (const [payload, path, label] of [[eventPayload, '/events/language-research-workshop', 'LULS EVENT'], [retreatPayload, '/retreats/luls-retreat-2026', 'LULS RETREAT']] as const) {
+    const html = String(payload.html);
+    const text = String(payload.text);
+    assert.match(html, new RegExp(label));
+    assert.match(html, /style="/);
+    assert.match(html, new RegExp(path));
+    assert.match(html, /Sunday, 29 November 2026/);
+    assert.match(html, /Thomson Falls|Cherika pickup point/);
+    assert.match(text, new RegExp(path));
+    assert.doesNotMatch(html, /<script/i);
+    assert.equal((html.match(/<div\b/g) || []).length, (html.match(/<\/div>/g) || []).length);
+  }
+  assert.match(String(eventPayload.html), /Language &amp; research &lt;workshop&gt;/);
+  assert.match(String(retreatPayload.html), /LULS retreat &lt;2026&gt;/);
 });
