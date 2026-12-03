@@ -33,6 +33,6 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const organizationData = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Laikipia University Linguistics Scholars Club', alternateName: ['LULS', 'Laikipia University Language Scholars Community'], description, url: siteUrl, logo: `${siteUrl}/icon.jpg`, areaServed: 'Kenya', sameAs: ['https://chat.whatsapp.com/GQmAeNvM95P2ht4HOsjzke?s=cl&p=a&iam=2'] };
-  const websiteData = { '@context': 'https://schema.org', '@type': 'WebSite', name: title, url: siteUrl, description, inLanguage: 'en-KE', potentialAction: { '@type': 'SearchAction', target: `${siteUrl}/research?query={search_term_string}`, 'query-input': 'required name=search_term_string' } };
+  const websiteData = { '@context': 'https://schema.org', '@type': 'WebSite', name: title, url: siteUrl, description, inLanguage: 'en-KE' };
   return <html lang="en"><body><Shell>{children}</Shell><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationData) }} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteData) }} /></body></html>;
 }

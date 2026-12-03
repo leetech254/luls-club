@@ -7,7 +7,7 @@ import { ContentMedia, getCoverMedia } from '@/components/ContentMedia';
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
   const post = await findPost('retreat', params.slug);
-  if (!post) return { title: 'Retreat not found' };
+  if (!post) return { title: 'Retreat not found', robots: { index: false, follow: false } };
   const cover = getCoverMedia(post.media);
   return { title: post.title, description: post.excerpt, alternates: { canonical: contentPath(post) }, openGraph: { type: 'article', url: contentPath(post), title: post.title, description: post.excerpt, ...(cover?.type === 'image' ? { images: [{ url: cover.url, alt: cover.alt }] } : {}) }, twitter: { card: 'summary_large_image', title: post.title, description: post.excerpt, ...(cover?.type === 'image' ? { images: [cover.url] } : {}) } };
 }
