@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'LULS Executive Leaders',
-  description: 'Meet the public executive leadership team of the Laikipia University Language Scholars Community. Ordinary member records remain private.',
+  description: 'Meet the public executive leadership team of the Laikipia University Language Scholars Community. Member records and contact details are protected.',
   alternates: { canonical: '/scholars' },
   openGraph: {
     type: 'website',

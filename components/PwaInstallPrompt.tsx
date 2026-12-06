@@ -12,11 +12,12 @@ export function PwaInstallPrompt() {
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     const dismissedUntil = Number(window.localStorage.getItem(DISMISSED_KEY) || 0);
-    if (dismissedUntil > Date.now()) return;
-    const onBeforeInstall = (event: Event) => { event.preventDefault(); setInstallEvent(event as InstallEvent); setVisible(true); };
+    const onBeforeInstall = (event: Event) => { event.preventDefault(); setInstallEvent(event as InstallEvent); if (dismissedUntil <= Date.now()) setVisible(true); };
+    const onOpenInstall = () => { setManual(false); setVisible(true); };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    const timer = window.setTimeout(() => { if (window.matchMedia('(display-mode: browser)').matches && /Android/i.test(navigator.userAgent)) setVisible(true); }, 2500);
-    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.clearTimeout(timer); };
+    window.addEventListener('luls:open-install', onOpenInstall);
+    const timer = dismissedUntil <= Date.now() ? window.setTimeout(() => { if (window.matchMedia('(display-mode: browser)').matches && /Android/i.test(navigator.userAgent)) setVisible(true); }, 2500) : undefined;
+    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('luls:open-install', onOpenInstall); if (timer) window.clearTimeout(timer); };
   }, []);
   function dismiss() { setVisible(false); window.localStorage.setItem(DISMISSED_KEY, String(Date.now() + 7 * 86400000)); }
   async function install() { if (!installEvent) { setManual(true); return; } await installEvent.prompt(); const choice = await installEvent.userChoice; if (choice.outcome === 'accepted') setVisible(false); else dismiss(); }
