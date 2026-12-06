@@ -108,3 +108,7 @@ html,body{max-width:100%;overflow-x:hidden}.site-shell{width:100%;overflow:hidde
 
 /* Mobile header: navigation controls replace the duplicate brand lockup. */
 @media(max-width:800px){.nav-wrap{justify-content:flex-end}.nav-wrap .brand{display:none}}
+
+/* Header correction: keep branding visible and keep Join LULS outside the drawer. */
+.mobile-join-cta{display:inline-flex;align-items:center;white-space:nowrap}
+@media(max-width:800px){.nav-wrap{justify-content:space-between}.nav-wrap .brand{display:flex}}
