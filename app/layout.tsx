@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Shell } from '@/components/Shell';
 
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   title: { default: title, template: '%s | LULS' },
   description,
   applicationName: 'LULS Scholar Portal',
+  manifest: '/manifest.webmanifest',
   keywords: ['Laikipia University Linguistics Scholars Club', 'Laikipia University language scholars', 'LULS Kenya', 'student linguistics research', 'English Kiswahili French Spanish German sign language'],
   authors: [{ name: 'Laikipia University Linguistics Scholars Club' }],
   creator: 'Laikipia University Linguistics Scholars Club',
@@ -30,6 +31,8 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title, description, images: [{ url: '/opengraph-image', alt: 'LULS — Laikipia University Language Scholars Community' }] },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
 };
+
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#12244f' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const organizationData = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Laikipia University Linguistics Scholars Club', alternateName: ['LULS', 'Laikipia University Language Scholars Community'], description, url: siteUrl, logo: `${siteUrl}/icon.jpg`, areaServed: 'Kenya', sameAs: ['https://chat.whatsapp.com/GQmAeNvM95P2ht4HOsjzke?s=cl&p=a&iam=2'] };
