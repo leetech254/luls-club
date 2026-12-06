@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   category: 'education',
   verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined },
   alternates: { canonical: '/' },
-  icons: { icon: '/icon.jpg', apple: '/icon.jpg' },
+  icons: { icon: '/luls-mark.svg', apple: '/icons/icon-192.png' },
   openGraph: {
     type: 'website',
     url: '/',
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#12244f' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const organizationData = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Laikipia University Linguistics Scholars Club', alternateName: ['LULS', 'Laikipia University Language Scholars Community'], description, url: siteUrl, logo: `${siteUrl}/icon.jpg`, areaServed: 'Kenya', sameAs: ['https://chat.whatsapp.com/GQmAeNvM95P2ht4HOsjzke?s=cl&p=a&iam=2'] };
+  const organizationData = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Laikipia University Linguistics Scholars Club', alternateName: ['LULS', 'Laikipia University Language Scholars Community'], description, url: siteUrl, logo: `${siteUrl}/luls-mark.svg`, areaServed: 'Kenya', sameAs: ['https://chat.whatsapp.com/GQmAeNvM95P2ht4HOsjzke?s=cl&p=a&iam=2'] };
   const websiteData = { '@context': 'https://schema.org', '@type': 'WebSite', name: title, url: siteUrl, description, inLanguage: 'en-KE' };
   return <html lang="en"><body><Shell>{children}</Shell><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationData) }} /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteData) }} /></body></html>;
 }

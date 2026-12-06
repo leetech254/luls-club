@@ -9,4 +9,4 @@ export function getMemberYear(member: Pick<Member, 'year' | 'level'>): string {
   return YEAR_CATEGORIES.find((category) => category.toLowerCase() === legacyLevel) || '';
 }
 
-export const logoPath = 'https://files.manuscdn.com/user_upload_by_module/session_file/310519664040303032/bhLRzmHYrBfOMIrG.jpg';
+export const logoPath = '/luls-mark.svg';
