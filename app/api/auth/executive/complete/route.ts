@@ -47,9 +47,10 @@ export async function POST(request: Request) {
       { $set: { email, ...(requestRecord.phone ? { phone: requestRecord.phone } : {}), ...(requestRecord.bio ? { bio: requestRecord.bio } : {}), ...passwordFields, accountEnabled: true, accountCreatedAt: updatedAt, updatedAt }, $unset: { verificationCodeHash: '' } },
     );
     await db.collection('executiveAccountRequests').deleteOne({ _id: requestRecord._id });
-    await sendExecutiveWelcomeEmail({ executiveEmail: email, leaderName: String(leader.name), leaderRole: String(leader.role) });
+    const welcomeEmail = await sendExecutiveWelcomeEmail({ executiveEmail: email, leaderName: String(leader.name), leaderRole: String(leader.role) });
 
-    const response = NextResponse.json({ ok: true, redirect: '/admin?tab=content', message: 'Your executive account is active. Welcome to the LULS executive workspace.' });
+    const welcomeStatus = welcomeEmail.sent ? 'sent' : 'unavailable';
+    const response = NextResponse.json({ ok: true, redirect: `/admin?tab=content&welcome=${welcomeStatus}`, welcomeEmailSent: welcomeEmail.sent, message: welcomeEmail.sent ? 'Your executive account is active and a welcome email was sent.' : 'Your executive account is active, but the welcome email could not be delivered.' });
     response.cookies.set('luls_admin_session', await createAdminSession({ email, name: String(leader.name), role: 'executive', leaderId, leaderRole: String(leader.role) }), { httpOnly: true, sameSite: 'none', secure: true, maxAge: 604800, path: '/' });
     return response;
   } catch {
