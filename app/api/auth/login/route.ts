@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createAdminSession, verifyAdminCredentials, verifyExecutivePassword } from '@/lib/auth';
-import { listExecutiveLeaders } from '@/lib/leaders';
+import { ObjectId } from 'mongodb';
+import { createAdminSession, verifyAdminCredentials, verifyExecutivePassword, verifyWorkspacePassword } from '@/lib/auth';
+import { getDb } from '@/lib/data';
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -20,12 +21,15 @@ export async function POST(request: Request) {
     return loggedIn;
   }
 
-  if (accountType === 'executive' && verifyExecutivePassword(password)) {
-    const leaders = await listExecutiveLeaders(false);
-    const leader = leaders.find((candidate) => candidate._id === leaderId && candidate.email?.toLowerCase() === email);
-    if (leader) {
+  if (accountType === 'executive') {
+    const db = await getDb();
+    const leader = db && ObjectId.isValid(leaderId) ? await db.collection('executiveLeaders').findOne({ _id: new ObjectId(leaderId), published: true }) : null;
+    const accountPasswordValid = leader?.accountEnabled && leader.passwordHash && leader.passwordSalt
+      ? verifyWorkspacePassword(password, String(leader.passwordHash), String(leader.passwordSalt))
+      : verifyExecutivePassword(password);
+    if (leader && leader.email?.toLowerCase() === email && accountPasswordValid) {
       const loggedIn = NextResponse.redirect(new URL('/admin?tab=content', request.url));
-      loggedIn.cookies.set('luls_admin_session', await createAdminSession({ email, name: leader.name, role: 'executive', leaderId: leader._id, leaderRole: leader.role }), {
+      loggedIn.cookies.set('luls_admin_session', await createAdminSession({ email, name: leader.name, role: 'executive', leaderId: leader._id.toString(), leaderRole: leader.role }), {
         httpOnly: true, sameSite: 'none', secure: true, maxAge: 604800, path: '/',
       });
       return loggedIn;

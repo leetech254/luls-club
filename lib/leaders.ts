@@ -15,6 +15,7 @@ export type ExecutiveLeader = {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
+  accountEnabled?: boolean;
 };
 
 function normalizePhoneCandidate(value: string) {
@@ -47,7 +48,21 @@ export function parseExecutiveBulkText(text: string) {
 }
 
 function serialize(leader: ExecutiveLeader & { _id?: ObjectId | string }): ExecutiveLeader {
-  return { ...leader, _id: leader._id?.toString() };
+  return {
+    _id: leader._id?.toString(),
+    slug: leader.slug,
+    name: leader.name,
+    role: leader.role,
+    phone: leader.phone,
+    email: leader.email,
+    bio: leader.bio,
+    photo: leader.photo,
+    published: leader.published,
+    sortOrder: leader.sortOrder,
+    createdAt: leader.createdAt,
+    updatedAt: leader.updatedAt,
+    accountEnabled: leader.accountEnabled,
+  };
 }
 
 export async function listExecutiveLeaders(publishedOnly = true) {

@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { createHash, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import { SignJWT, jwtVerify } from 'jose';
 
 const secret = () => new TextEncoder().encode(process.env.SESSION_SECRET || 'luls-preview-secret-change-in-vercel');
@@ -16,6 +16,23 @@ function passwordsMatch(password: string, configuredPassword: string) {
   const supplied = digest(password);
   const expected = digest(configuredPassword);
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+export function hashWorkspacePassword(password: string) {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 64).toString('hex');
+  return { passwordHash: hash, passwordSalt: salt };
+}
+
+export function verifyWorkspacePassword(password: string, passwordHash: string, passwordSalt: string) {
+  if (!password || !passwordHash || !passwordSalt) return false;
+  try {
+    const supplied = scryptSync(password, passwordSalt, 64);
+    const expected = Buffer.from(passwordHash, 'hex');
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  } catch {
+    return false;
+  }
 }
 
 export function isAllowedAdmin(email: string) {

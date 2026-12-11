@@ -1,7 +1,7 @@
 import type { Member } from '@/lib/preview';
 import { contentPath, type ContentType, type PublicPost } from '@/lib/content';
 
-function escapeHtml(value: unknown) {
+export function escapeHtml(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] || character);
 }
 
