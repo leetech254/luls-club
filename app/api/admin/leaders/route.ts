@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
-import { getAdminSession } from '@/lib/auth';
+import { requireAdminSession } from '@/lib/auth';
 import { getDb } from '@/lib/data';
 import { listExecutiveLeaders, parseExecutiveBulkText } from '@/lib/leaders';
 import { executiveRoleRank, normalizeExecutiveRole } from '@/lib/leader-order';
@@ -24,13 +24,13 @@ function clean(body: Record<string, unknown>) {
 }
 
 export async function GET() {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   try { return NextResponse.json({ leaders: await listExecutiveLeaders(false) }); }
   catch { return NextResponse.json({ error: 'Unable to load executive leaders.' }, { status: 500 }); }
 }
 
 export async function POST(request: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   try {
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   try {
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
@@ -84,7 +84,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   try {
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });

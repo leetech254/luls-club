@@ -1,12 +1,12 @@
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { NextResponse } from 'next/server';
-import { getAdminSession } from '@/lib/auth';
+import { requireAdminSession } from '@/lib/auth';
 import { mediaAllowedContentTypes, mediaMaxBytes } from '@/lib/media';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   if (!process.env.BLOB_READ_WRITE_TOKEN) return NextResponse.json({ error: 'Media uploads are not configured. Add BLOB_READ_WRITE_TOKEN in Vercel.' }, { status: 503 });
   try {
     const body = await request.json() as HandleUploadBody;

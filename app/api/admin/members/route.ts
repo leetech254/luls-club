@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDb, listMembers } from '@/lib/data';
-import { getAdminSession } from '@/lib/auth';
+import { requireAdminSession } from '@/lib/auth';
 import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
 import { sendMemberEmailUpdateConfirmation } from '@/lib/email';
@@ -27,13 +27,13 @@ function cleanMemberInput(body: Record<string, unknown>, fallback?: { regNo?: st
 }
 
 export async function GET() {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   try { return NextResponse.json({ members: await listMembers(true) }); }
   catch { return NextResponse.json({ error: 'Unable to load members.' }, { status: 500 }); }
 }
 
 export async function POST(req: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   try {
     const body = await req.json();
     const db = await getDb();
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   try {
     const body = await req.json();
     const db = await getDb();

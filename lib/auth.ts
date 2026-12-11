@@ -4,8 +4,18 @@ import { SignJWT, jwtVerify } from 'jose';
 
 const secret = () => new TextEncoder().encode(process.env.SESSION_SECRET || 'luls-preview-secret-change-in-vercel');
 
+export type WorkspaceRole = 'admin' | 'executive';
+export type WorkspaceSession = { email: string; name?: string; role: WorkspaceRole; leaderId?: string; leaderRole?: string };
+
 function digest(value: string) {
   return createHash('sha256').update(value).digest();
+}
+
+function passwordsMatch(password: string, configuredPassword: string) {
+  if (!configuredPassword) return false;
+  const supplied = digest(password);
+  const expected = digest(configuredPassword);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
 export function isAllowedAdmin(email: string) {
@@ -14,29 +24,40 @@ export function isAllowedAdmin(email: string) {
 }
 
 export function verifyAdminCredentials(email: string, password: string) {
-  const configuredPassword = process.env.ADMIN_PASSWORD || '';
-  if (!configuredPassword || !isAllowedAdmin(email)) return false;
-  const supplied = digest(password);
-  const expected = digest(configuredPassword);
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  return Boolean(isAllowedAdmin(email) && passwordsMatch(password, process.env.ADMIN_PASSWORD || ''));
 }
 
-export async function createAdminSession(user: { email: string; name?: string }) {
-  return new SignJWT({ email: user.email.trim().toLowerCase(), name: user.name || user.email, role: 'admin' })
+export function verifyExecutivePassword(password: string) {
+  return passwordsMatch(password, process.env.ADMIN_PASSWORD || '');
+}
+
+export async function createAdminSession(user: { email: string; name?: string; role?: WorkspaceRole; leaderId?: string; leaderRole?: string }) {
+  return new SignJWT({
+    email: user.email.trim().toLowerCase(),
+    name: user.name || user.email,
+    role: user.role || 'admin',
+    ...(user.leaderId ? { leaderId: user.leaderId } : {}),
+    ...(user.leaderRole ? { leaderRole: user.leaderRole } : {}),
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('7d')
     .sign(secret());
 }
 
-export async function getAdminSession() {
+export async function getAdminSession(): Promise<WorkspaceSession | null> {
   const token = cookies().get('luls_admin_session')?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    if (payload.role !== 'admin' || typeof payload.email !== 'string') return null;
-    return payload as { email: string; name?: string; role: 'admin' };
+    if (!['admin', 'executive'].includes(String(payload.role)) || typeof payload.email !== 'string') return null;
+    return payload as WorkspaceSession;
   } catch {
     return null;
   }
+}
+
+export async function requireAdminSession() {
+  const session = await getAdminSession();
+  return session?.role === 'admin' ? session : null;
 }

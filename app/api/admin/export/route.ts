@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAdminSession } from '@/lib/auth';
+import { requireAdminSession } from '@/lib/auth';
 import { listMembers } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ function csv(rows: Record<string, unknown>[], columns: string[]) {
 }
 
 export async function GET(request: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   const type = new URL(request.url).searchParams.get('type') as ExportType | null;
   if (type !== 'members' && type !== 'registered-members' && type !== 'payments' && type !== 'retreat') return NextResponse.json({ error: 'Export type must be registered-members, payments, or retreat.' }, { status: 400 });
 
