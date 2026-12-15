@@ -9,6 +9,14 @@ export function normalizeKenyanPhone(value: string) {
   return value.trim();
 }
 
+/** Matches both normalized numbers and legacy local-format values already stored in MongoDB. */
+export function getKenyanPhoneCandidates(value: string) {
+  const trimmed = value.trim();
+  const normalized = normalizeKenyanPhone(trimmed);
+  const local = normalized.startsWith('+254') ? `0${normalized.slice(4)}` : '';
+  return [...new Set([normalized, trimmed, local].filter(Boolean))];
+}
+
 function config() {
   return { baseUrl: (process.env.LEETEC_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, ''), apiKey: process.env.LEETEC_API_KEY || '', tillId: process.env.LEETEC_TILL_ID || '' };
 }

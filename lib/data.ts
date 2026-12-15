@@ -1,6 +1,6 @@
 import { MongoClient, type Filter } from 'mongodb';
 import { Member } from '@/lib/preview';
-import { normalizeKenyanPhone } from '@/lib/leetec';
+import { getKenyanPhoneCandidates, normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
 export type { Member } from '@/lib/preview';
 
@@ -155,24 +155,24 @@ export async function getPublicMemberMetrics(excludedNames: string[] = []) {
 
 export async function findMemberByIdentity(regNo: string, phone: string) {
   const normalizedRegNo = regNo.trim().toUpperCase();
-  const normalizedPhone = normalizeKenyanPhone(phone);
+  const phoneCandidates = getKenyanPhoneCandidates(phone);
   const db = await getDb();
   if (!db) return null;
   await ensureLegacyMembers(db);
-  const member = await db.collection<Member>('members').findOne({ $and: [{ $or: [{ regNo: normalizedRegNo }, { schoolRegNo: normalizedRegNo }, { clubRegNo: normalizedRegNo }] }, { phone: normalizedPhone }] });
+  const member = await db.collection<Member>('members').findOne({ $and: [{ $or: [{ regNo: normalizedRegNo }, { schoolRegNo: normalizedRegNo }, { clubRegNo: normalizedRegNo }] }, { phone: { $in: phoneCandidates } }] });
   return member ? { ...member, _id: member._id?.toString() } : null;
 }
 
 export async function findMemberByLookup(value: string) {
   const input = value.trim();
   const normalizedRegNo = input.toUpperCase();
-  const normalizedPhone = normalizeKenyanPhone(input);
+  const phoneCandidates = getKenyanPhoneCandidates(input);
   const escapedName = input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const db = await getDb();
   if (!db) return null;
   await ensureLegacyMembers(db);
   const exactName = await db.collection<Member>('members').findOne({ name: { $regex: `^${escapedName}$`, $options: 'i' } });
   if (exactName) return { ...exactName, _id: exactName._id?.toString() };
-  const member = await db.collection<Member>('members').findOne({ $or: [{ regNo: normalizedRegNo }, { schoolRegNo: normalizedRegNo }, { clubRegNo: normalizedRegNo }, { phone: normalizedPhone }, { name: { $regex: escapedName, $options: 'i' } }] });
+  const member = await db.collection<Member>('members').findOne({ $or: [{ regNo: normalizedRegNo }, { schoolRegNo: normalizedRegNo }, { clubRegNo: normalizedRegNo }, { phone: { $in: phoneCandidates } }, { name: { $regex: escapedName, $options: 'i' } }] });
   return member ? { ...member, _id: member._id?.toString() } : null;
 }
