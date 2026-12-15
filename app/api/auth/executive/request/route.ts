@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (!db) return NextResponse.json({ error: 'The account database is not configured for this deployment.' }, { status: 503 });
     const leader = await db.collection('executiveLeaders').findOne({ _id: new ObjectId(leaderId), published: true });
     if (!leader) return NextResponse.json({ error: 'That executive record could not be found.' }, { status: 404 });
-    if (leader.accountEnabled && leader.passwordHash) return NextResponse.json({ error: 'This executive account already exists. Use the executive login instead.' }, { status: 409 });
+    if (leader.accountEnabled && leader.passwordHash && leader.email) return NextResponse.json({ error: 'This executive account already exists. Use the executive login instead.' }, { status: 409 });
     const existingEmail = await db.collection('executiveLeaders').findOne({ email, _id: { $ne: new ObjectId(leaderId) } });
     if (existingEmail) return NextResponse.json({ error: 'That email is already assigned to another executive record.' }, { status: 409 });
 
