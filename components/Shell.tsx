@@ -1,10 +1,16 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { logoPath } from '@/lib/preview';
 import { LulsAiChat } from '@/components/LulsAiChat';
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
 import { SiteNavigation } from '@/components/SiteNavigation';
 
 export function Shell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (pathname === '/admin') return <div className="site-shell workspace-shell"><main>{children}</main></div>;
+
   return <div className="site-shell">
     <div className="topline"><span>LAIKIPIA UNIVERSITY</span><span>LANGUAGE · CULTURE · CONNECTION</span></div>
     <div className="deadline-banner" role="status" aria-label="Registration deadline announcement"><div className="deadline-track"><span>Registration deadline: 15th January 2027 · Register with LULS before the deadline ↗</span><span aria-hidden="true">Registration deadline: 15th January 2027 · Register with LULS before the deadline ↗</span></div></div>
