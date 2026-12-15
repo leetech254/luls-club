@@ -27,6 +27,7 @@ const menuItems: MenuItem[] = [
   { key: 'logout', label: 'Sign out', hint: 'End admin session', code: 'SO' },
 ];
 const contentItems = menuItems.filter((item): item is MenuItem & { key: Tab } => item.key !== 'logout');
+function hasUsableMemberEmail(value?: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim()); }
 export function AdminDashboard({ currentLeader, members, leaders = [], posts, email, name, role, leaderRole, welcomeNotice, initialTab = 'overview' }: { currentLeader?: ExecutiveLeader; members: Member[]; leaders?: ExecutiveLeader[]; posts: PublicPost[]; email: string; name?: string; role: WorkspaceRole; leaderRole?: string; welcomeNotice?: string; initialTab?: Tab }) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -48,11 +49,11 @@ export function AdminDashboard({ currentLeader, members, leaders = [], posts, em
   const paid = approvedPaidMembers.length;
   const pending = registeredMembers.filter((member) => member.paymentStatus === 'pending').length;
   const retreatMembers = registeredMembers.filter((member) => member.retreatPaymentStatus === 'paid');
-  const membersWithEmail = registeredMembers.filter((member) => member.email && member.email.includes('@')).length;
-  const eligibleAnnouncementMembers = registeredMembers.filter((member) => member.status === 'approved' && member.email && member.email.includes('@'));
+  const membersWithEmail = registeredMembers.filter((member) => hasUsableMemberEmail(member.email)).length;
+  const eligibleAnnouncementMembers = registeredMembers.filter((member) => member.status === 'approved' && hasUsableMemberEmail(member.email));
   const retreatEmailsSent = eligibleAnnouncementMembers.filter((member) => member.retreatAnnouncementEmailStatus === 'sent').length;
   const retreatEmailsFailed = eligibleAnnouncementMembers.filter((member) => member.retreatAnnouncementEmailStatus === 'failed').length;
-  const filteredMembers = useMemo(() => { const value = query.trim().toLowerCase(); return registeredMembers.filter((member) => { const matchesQuery = !value || [member.regNo, member.schoolRegNo, member.clubRegNo, member.name, member.phone, member.paymentPhone, member.email, member.paymentReference].filter(Boolean).some((field) => String(field).toLowerCase().includes(value)); const matchesMemberStatus = memberStatusFilter === 'all' || member.status === memberStatusFilter; const matchesPayment = paymentFilter === 'all' || member.paymentStatus === paymentFilter; const hasEmail = Boolean(member.email && member.email.includes('@')); const matchesEmail = emailFilter === 'all' || (emailFilter === 'with-email' ? hasEmail : !hasEmail); return matchesQuery && matchesMemberStatus && matchesPayment && matchesEmail; }); }, [registeredMembers, query, memberStatusFilter, paymentFilter, emailFilter]);
+  const filteredMembers = useMemo(() => { const value = query.trim().toLowerCase(); return registeredMembers.filter((member) => { const matchesQuery = !value || [member.regNo, member.schoolRegNo, member.clubRegNo, member.name, member.phone, member.paymentPhone, member.email, member.paymentReference].filter(Boolean).some((field) => String(field).toLowerCase().includes(value)); const matchesMemberStatus = memberStatusFilter === 'all' || member.status === memberStatusFilter; const matchesPayment = paymentFilter === 'all' || member.paymentStatus === paymentFilter; const hasEmail = hasUsableMemberEmail(member.email); const matchesEmail = emailFilter === 'all' || (emailFilter === 'with-email' ? hasEmail : !hasEmail); return matchesQuery && matchesMemberStatus && matchesPayment && matchesEmail; }); }, [registeredMembers, query, memberStatusFilter, paymentFilter, emailFilter]);
   function chooseTab(value: Tab) { setActiveTab(value); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function selectMenu(value: string) { if (value === 'logout') { window.location.href = '/api/auth/logout'; return; } chooseTab(value as Tab); }
   async function sendRetreatNotification() {
