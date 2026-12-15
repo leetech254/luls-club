@@ -4,11 +4,11 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 
 type Message = { role: 'user' | 'assistant'; content: string; retry?: string };
 
-const quickPrompts = ['What is LULS?', 'How do I register?', 'Upcoming retreat', 'Check my account', 'Get support'];
+const quickPrompts = ['What is LULS?', 'How do I register?', 'Retreat update', 'Check my account', 'Get support'];
 const whatsappGroupUrl = 'https://chat.whatsapp.com/GQmAeNvM95P2ht4HOsjzke?s=cl&p=a&iam=2';
 const supportWhatsAppUrl = 'https://wa.me/254723617436';
 const supportPhoneUrl = 'tel:+254723617436';
-const welcome = 'Hello. I’m LULS AI. Ask me about joining the community, languages, registration, payment, account lookup, WhatsApp, support, or an upcoming retreat.';
+const welcome = 'Hello. I’m LULS AI. Ask me about joining the community, languages, registration, payment, account lookup, WhatsApp, support, or the Thomson Falls retreat update.';
 
 function MessageText({ content }: { content: string }) {
   const parts = content.split(/(https?:\/\/\S+)/g);
