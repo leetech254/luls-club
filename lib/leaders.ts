@@ -81,3 +81,12 @@ export async function findExecutiveLeaderBySlug(slug: string, publishedOnly = tr
   const leader = await db.collection<ExecutiveLeader>('executiveLeaders').findOne(query);
   return leader ? serialize(leader) : null;
 }
+
+export async function findExecutiveLeaderById(id: string, publishedOnly = false) {
+  const db = await getDb();
+  if (!db || !ObjectId.isValid(id)) return null;
+  const query: Record<string, unknown> = { _id: new ObjectId(id) };
+  if (publishedOnly) query.published = true;
+  const leader = await db.collection<ExecutiveLeader>('executiveLeaders').findOne(query);
+  return leader ? serialize(leader) : null;
+}
