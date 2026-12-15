@@ -40,18 +40,19 @@ export async function POST(request: Request) {
 
     const leader = await db.collection('executiveLeaders').findOne({ _id: new ObjectId(leaderId), published: true });
     if (!leader) return NextResponse.json({ error: 'That executive record could not be found.' }, { status: 404 });
+    const verifiedEmail = String(requestRecord.email || email).trim().toLowerCase();
     const passwordFields = hashWorkspacePassword(password);
     const updatedAt = new Date().toISOString();
     await db.collection('executiveLeaders').updateOne(
       { _id: new ObjectId(leaderId) },
-      { $set: { email, ...(requestRecord.phone ? { phone: requestRecord.phone } : {}), ...(requestRecord.bio ? { bio: requestRecord.bio } : {}), ...passwordFields, accountEnabled: true, accountCreatedAt: updatedAt, updatedAt }, $unset: { verificationCodeHash: '' } },
+      { $set: { email: verifiedEmail, emailVerifiedAt: updatedAt, ...(requestRecord.phone ? { phone: requestRecord.phone } : {}), ...(requestRecord.bio ? { bio: requestRecord.bio } : {}), ...passwordFields, accountEnabled: true, accountCreatedAt: updatedAt, updatedAt }, $unset: { verificationCodeHash: '' } },
     );
     await db.collection('executiveAccountRequests').deleteOne({ _id: requestRecord._id });
     const welcomeEmail = await sendExecutiveWelcomeEmail({ executiveEmail: email, leaderName: String(leader.name), leaderRole: String(leader.role) });
 
     const welcomeStatus = welcomeEmail.sent ? 'sent' : 'unavailable';
-    const response = NextResponse.json({ ok: true, redirect: `/admin?tab=content&welcome=${welcomeStatus}`, welcomeEmailSent: welcomeEmail.sent, message: welcomeEmail.sent ? 'Your executive account is active and a welcome email was sent.' : 'Your executive account is active, but the welcome email could not be delivered.' });
-    response.cookies.set('luls_admin_session', await createAdminSession({ email, name: String(leader.name), role: 'executive', leaderId, leaderRole: String(leader.role) }), { httpOnly: true, sameSite: 'none', secure: true, maxAge: 604800, path: '/' });
+    const response = NextResponse.json({ ok: true, redirect: `/admin?tab=content&welcome=${welcomeStatus}`, welcomeEmailSent: welcomeEmail.sent, emailSaved: true, message: welcomeEmail.sent ? 'Your executive email was saved and your account is active. A welcome email was sent.' : 'Your executive email was saved and your account is active, but the welcome email could not be delivered.' });
+    response.cookies.set('luls_admin_session', await createAdminSession({ email: verifiedEmail, name: String(leader.name), role: 'executive', leaderId, leaderRole: String(leader.role) }), { httpOnly: true, sameSite: 'none', secure: true, maxAge: 604800, path: '/' });
     return response;
   } catch {
     return NextResponse.json({ error: 'Unable to complete executive account setup.' }, { status: 500 });
