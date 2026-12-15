@@ -1,4 +1,4 @@
-const CACHE = 'luls-pwa-v1';
+const CACHE = 'luls-pwa-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = ['/', '/register', '/account', OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png'];
 

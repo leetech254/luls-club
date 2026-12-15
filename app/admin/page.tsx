@@ -7,6 +7,9 @@ import { listPosts } from '@/lib/content';
 import { findExecutiveLeaderById, listExecutiveLeaders } from '@/lib/leaders';
 import { ExecutiveWorkspaceAccess } from '@/components/ExecutiveWorkspaceAccess';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default async function Admin({ searchParams }: { searchParams?: { error?: string; tab?: string; welcome?: string } }) {
   const [session, availableExecutives] = await Promise.all([getAdminSession(), listExecutiveLeaders()]);
   if (!session) return <div className="form-page admin-login-page"><div className="admin-login-nav"><Link className="brand" href="/"><img src={logoPath} alt="LULS crest" /><span><b>LULS</b><small>Language Scholars Community</small></span></Link><Link className="button alt" href="/">← Back to homepage</Link></div><div className="form-head"><div className="eyebrow">Private workspace</div><h1>Executive workspace access.</h1><p>Select your existing executive member record. The access form will automatically show whether you need to add an email, create an account, or sign in.</p></div><ExecutiveWorkspaceAccess leaders={availableExecutives} initialError={searchParams?.error} /></div>;
