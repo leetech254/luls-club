@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireAdminSession } from '@/lib/auth';
+import { requireWorkspacePermission } from '@/lib/auth';
 import { getDb } from '@/lib/data';
 import { sendRetreatAnnouncementEmail } from '@/lib/email';
 import type { Member } from '@/lib/preview';
 
 export async function POST() {
-  if (!(await requireAdminSession())) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
+  if (!(await requireWorkspacePermission('retreats'))) return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   const db = await getDb();
   if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
 

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
-import { getAdminSession } from '@/lib/auth';
+import { requireWorkspacePermission } from '@/lib/auth';
 import { getDb, listMembers } from '@/lib/data';
 import { findPostById } from '@/lib/content';
 import { sendContentAnnouncementEmail } from '@/lib/email';
 
 export async function POST(request: Request) {
-  if (!(await getAdminSession())) return NextResponse.json({ error: 'Admin authentication required.' }, { status: 401 });
+  if (!(await requireWorkspacePermission('content'))) return NextResponse.json({ error: 'Workspace permission required.' }, { status: 401 });
   try {
     const body = await request.json() as { id?: string };
     if (!body.id || !ObjectId.isValid(body.id)) return NextResponse.json({ error: 'Public post not found.' }, { status: 404 });

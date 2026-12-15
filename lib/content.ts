@@ -4,6 +4,7 @@ import { getDb } from '@/lib/data';
 import type { ContentMedia } from '@/lib/media';
 
 export type ContentType = 'research' | 'update' | 'event' | 'retreat';
+export type NotificationPreference = 'in-app' | 'email' | 'both';
 export type PublicPost = {
   _id?: string;
   type: ContentType;
@@ -15,6 +16,7 @@ export type PublicPost = {
   author: string;
   published: boolean;
   featured: boolean;
+  notificationPreference?: NotificationPreference;
   eventDate?: string;
   eventLocation?: string;
   media?: ContentMedia[];

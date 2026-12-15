@@ -1,11 +1,21 @@
 import { cookies } from 'next/headers';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import { SignJWT, jwtVerify } from 'jose';
+import { executivePermissions, type WorkspacePermission } from '@/lib/workspace-permissions';
+export { executivePermissions, type WorkspacePermission } from '@/lib/workspace-permissions';
 
 const secret = () => new TextEncoder().encode(process.env.SESSION_SECRET || 'luls-preview-secret-change-in-vercel');
 
 export type WorkspaceRole = 'admin' | 'executive';
 export type WorkspaceSession = { email: string; name?: string; role: WorkspaceRole; leaderId?: string; leaderRole?: string };
+export function hasWorkspacePermission(session: WorkspaceSession | null, permission: WorkspacePermission) {
+  return Boolean(session && (session.role === 'admin' || executivePermissions(session.leaderRole).includes(permission)));
+}
+
+export async function requireWorkspacePermission(permission: WorkspacePermission) {
+  const session = await getAdminSession();
+  return hasWorkspacePermission(session, permission) ? session : null;
+}
 
 function digest(value: string) {
   return createHash('sha256').update(value).digest();
