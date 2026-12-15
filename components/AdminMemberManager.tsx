@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { getMemberYear } from '@/lib/preview';
 import type { Member } from '@/lib/preview';
+import { hasUsableMemberEmail } from '@/lib/member-email';
 
 type Form = {
   regNo: string; schoolRegNo: string; name: string; phone: string; paymentPhone: string; email: string; year: string;
@@ -9,7 +10,7 @@ type Form = {
 };
 const blank: Form = { regNo: '', schoolRegNo: '', name: '', phone: '', paymentPhone: '', email: '', year: '', level: 'Legacy registered member', role: 'LULS member', interests: 'LULS registered member', bio: 'Registered LULS member.', paymentStatus: 'paid', paymentReference: '', paymentReceipt: '' };
 function toForm(member: Member): Form { return { regNo: member.clubRegNo || member.regNo, schoolRegNo: member.schoolRegNo || '', name: member.name, phone: member.phone, paymentPhone: member.paymentPhone || member.phone, email: member.email || '', year: getMemberYear(member), level: member.level, role: member.role, interests: member.interests.join(', '), bio: member.bio, paymentStatus: member.paymentStatus, paymentReference: member.paymentReference || '', paymentReceipt: member.paymentReceipt || '' }; }
-function hasEmail(member: Member) { return Boolean(member.email && member.email.includes('@')); }
+function hasEmail(member: Member) { return hasUsableMemberEmail(member.email); }
 function hasSchoolRegNo(member: Member) { return Boolean(member.schoolRegNo?.trim()); }
 function hasYear(member: Member) { return Boolean(getMemberYear(member)); }
 

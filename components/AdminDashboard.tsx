@@ -7,6 +7,7 @@ import type { PublicPost } from '@/lib/content';
 import type { ExecutiveLeader } from '@/lib/leaders';
 import { executivePermissions, type WorkspacePermission } from '@/lib/workspace-permissions';
 import type { WorkspaceRole } from '@/lib/auth';
+import { hasUsableMemberEmail } from '@/lib/member-email';
 import { AdminMemberManager } from '@/components/AdminMemberManager';
 import { AdminLeaderManager } from '@/components/AdminLeaderManager';
 import { AdminPaymentControl } from '@/components/AdminPaymentControl';
@@ -27,7 +28,6 @@ const menuItems: MenuItem[] = [
   { key: 'logout', label: 'Sign out', hint: 'End admin session', code: 'SO' },
 ];
 const contentItems = menuItems.filter((item): item is MenuItem & { key: Tab } => item.key !== 'logout');
-function hasUsableMemberEmail(value?: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim()); }
 export function AdminDashboard({ currentLeader, members, leaders = [], posts, email, name, role, leaderRole, welcomeNotice, initialTab = 'overview' }: { currentLeader?: ExecutiveLeader; members: Member[]; leaders?: ExecutiveLeader[]; posts: PublicPost[]; email: string; name?: string; role: WorkspaceRole; leaderRole?: string; welcomeNotice?: string; initialTab?: Tab }) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [menuOpen, setMenuOpen] = useState(false);

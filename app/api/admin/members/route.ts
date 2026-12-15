@@ -5,6 +5,7 @@ import { normalizeKenyanPhone } from '@/lib/leetec';
 import { buildLegacyMembers } from '@/lib/legacy-members';
 import { sendMemberEmailUpdateConfirmation } from '@/lib/email';
 import type { Member } from '@/lib/preview';
+import { hasUsableMemberEmail } from '@/lib/member-email';
 
 const regNoPattern = /^[A-Z]{2,5}\/[A-Z]{2,8}\/[0-9]{3,8}\/[0-9]{2}$/;
 const phonePattern = /^\+254(?:1[0-9]|7[0-9])[0-9]{7}$/;
@@ -23,7 +24,9 @@ function cleanMemberInput(body: Record<string, unknown>, fallback?: { regNo?: st
   if (!paymentStatuses.includes(paymentStatus)) throw new Error('Choose a valid payment status.');
   const schoolRegNo = String(body.schoolRegNo || '').trim().toUpperCase();
   const year = String(body.year || '').trim();
-  return { regNo, schoolRegNo: schoolRegNo || undefined, name, phone, paymentPhone, email: String(body.email || '').trim().toLowerCase(), year: year || undefined, level: String(body.level || 'Legacy registered member').trim(), role: String(body.role || 'LULS member').trim(), interests: String(body.interests || 'LULS registered member').split(',').map((item) => item.trim()).filter(Boolean), bio: String(body.bio || 'Registered LULS member.').trim(), paymentStatus, paymentAmount: 100, paymentCurrency: 'KES' as const, paymentMethod: String(body.paymentMethod || 'M-Pesa'), paymentReference: String(body.paymentReference || '').trim(), paymentReceipt: String(body.paymentReceipt || '').trim(), status: paymentStatus === 'paid' ? 'approved' as const : 'pending' as const };
+  const email = String(body.email || '').trim().toLowerCase();
+  if (email && !hasUsableMemberEmail(email)) throw new Error('Enter a valid member email address or leave the email field blank.');
+  return { regNo, schoolRegNo: schoolRegNo || undefined, name, phone, paymentPhone, email, year: year || undefined, level: String(body.level || 'Legacy registered member').trim(), role: String(body.role || 'LULS member').trim(), interests: String(body.interests || 'LULS registered member').split(',').map((item) => item.trim()).filter(Boolean), bio: String(body.bio || 'Registered LULS member.').trim(), paymentStatus, paymentAmount: 100, paymentCurrency: 'KES' as const, paymentMethod: String(body.paymentMethod || 'M-Pesa'), paymentReference: String(body.paymentReference || '').trim(), paymentReceipt: String(body.paymentReceipt || '').trim(), status: paymentStatus === 'paid' ? 'approved' as const : 'pending' as const };
 }
 
 export async function GET() {
@@ -79,7 +82,7 @@ export async function PATCH(req: Request) {
     if (!result.matchedCount) return NextResponse.json({ error: 'Member not found.' }, { status: 404 });
     const updatedMember = { ...member, ...update, regNo: member.regNo } as unknown as Member;
     let emailStatus: 'sent' | 'failed' | 'not_configured' | 'not_requested' = 'not_requested';
-    if (updatedMember.email) {
+    if (hasUsableMemberEmail(updatedMember.email)) {
       const confirmation = await sendMemberEmailUpdateConfirmation(updatedMember);
       emailStatus = confirmation.sent ? 'sent' : confirmation.configured ? 'failed' : 'not_configured';
       await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { emailUpdateConfirmationStatus: emailStatus, ...(confirmation.id ? { emailUpdateConfirmationId: confirmation.id, emailUpdateConfirmationSentAt: new Date().toISOString() } : {}) } });

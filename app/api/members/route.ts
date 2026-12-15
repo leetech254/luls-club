@@ -5,6 +5,7 @@ import { maskPhone } from '@/lib/privacy';
 import { sendMemberEmailUpdateConfirmation } from '@/lib/email';
 import { getMemberYear } from '@/lib/preview';
 import type { Member } from '@/lib/preview';
+import { hasUsableMemberEmail } from '@/lib/member-email';
 
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''); }
 const regNoPattern = /^[A-Z]{2,5}\/[A-Z0-9]{2,12}\/[0-9]{3,8}\/[0-9]{2}$/;
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
     if (db) await db.collection('members').updateOne({ regNo: member.regNo }, { $set: { status: membershipStatus } });
   }
   const memberYear = getMemberYear(member);
-  return NextResponse.json({ registered: true, member: { regNo: member.regNo, schoolRegNo: member.schoolRegNo || null, clubRegNo: member.clubRegNo || member.regNo, year: memberYear || null, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt, profileFields: { email: Boolean(member.email?.includes('@')), schoolRegNo: Boolean(member.schoolRegNo?.trim()), year: Boolean(memberYear) }, profileComplete: Boolean(member.email?.includes('@') && member.schoolRegNo?.trim() && memberYear) } });
+  return NextResponse.json({ registered: true, member: { regNo: member.regNo, schoolRegNo: member.schoolRegNo || null, clubRegNo: member.clubRegNo || member.regNo, year: memberYear || null, status: membershipStatus, createdAt: member.createdAt, paymentPhone: maskPhone(member.paymentPhone), paymentStatus: member.paymentStatus, paymentAmount: member.paymentAmount, paymentCurrency: member.paymentCurrency, paymentReceipt: member.paymentReceipt, paidAt: member.paidAt, profileFields: { email: hasUsableMemberEmail(member.email), schoolRegNo: Boolean(member.schoolRegNo?.trim()), year: Boolean(memberYear) }, profileComplete: Boolean(hasUsableMemberEmail(member.email) && member.schoolRegNo?.trim() && memberYear) } });
 }
 
 export async function POST(req: Request) {
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
     const required = ['schoolRegNo', 'name', 'phone', 'mpesaPhone', 'email', 'role', 'interests'];
     for (const key of required) if (!String(body[key] || '').trim()) return NextResponse.json({ error: `${key === 'mpesaPhone' ? 'M-Pesa STK Push number' : key} is required.` }, { status: 400 });
     if (!year) return NextResponse.json({ error: 'Year of study is required.' }, { status: 400 });
+    if (!hasUsableMemberEmail(String(body.email || '').trim())) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
 
     const schoolRegNo = String(body.schoolRegNo || body.regNo || '').trim().toUpperCase();
     const phone = normalizeKenyanPhone(String(body.phone));
@@ -123,7 +125,7 @@ export async function PATCH(req: Request) {
     const updatedEmail = email || member.email || null;
     const updatedSchoolRegNo = schoolRegNo || member.schoolRegNo || null;
     const updatedYear = year || member.year || null;
-    return NextResponse.json({ ok: true, email: updatedEmail, schoolRegNo: updatedSchoolRegNo, year: updatedYear, profileFields: { email: Boolean(updatedEmail?.includes('@')), schoolRegNo: Boolean(updatedSchoolRegNo), year: Boolean(updatedYear) }, profileComplete: Boolean(updatedEmail?.includes('@') && updatedSchoolRegNo && updatedYear), emailStatus, message: emailStatus === 'sent' ? 'Your details were updated and a confirmation email was sent.' : 'Your existing LULS member record was verified and updated successfully.' });
+    return NextResponse.json({ ok: true, email: updatedEmail, schoolRegNo: updatedSchoolRegNo, year: updatedYear, profileFields: { email: hasUsableMemberEmail(updatedEmail || undefined), schoolRegNo: Boolean(updatedSchoolRegNo), year: Boolean(updatedYear) }, profileComplete: Boolean(hasUsableMemberEmail(updatedEmail || undefined) && updatedSchoolRegNo && updatedYear), emailStatus, message: emailStatus === 'sent' ? 'Your details were updated and a confirmation email was sent.' : 'Your existing LULS member record was verified and updated successfully.' });
   } catch {
     return NextResponse.json({ error: 'Unable to update your member details right now.' }, { status: 500 });
   }

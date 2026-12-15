@@ -4,6 +4,7 @@ import { requireWorkspacePermission } from '@/lib/auth';
 import { getDb, listMembers } from '@/lib/data';
 import { findPostById } from '@/lib/content';
 import { sendContentAnnouncementEmail } from '@/lib/email';
+import { hasUsableMemberEmail } from '@/lib/member-email';
 
 export async function POST(request: Request) {
   if (!(await requireWorkspacePermission('content'))) return NextResponse.json({ error: 'Workspace permission required.' }, { status: 401 });
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The database is not configured for this deployment.' }, { status: 503 });
     const sentTo = new Set(post.notificationSentTo || []);
-    const eligible = (await listMembers(true)).filter((member) => member.status === 'approved' && member.email);
+    const eligible = (await listMembers(true)).filter((member) => member.status === 'approved' && hasUsableMemberEmail(member.email));
     let sent = 0;
     let failed = 0;
     let lastError = '';
