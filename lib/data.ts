@@ -81,16 +81,8 @@ async function normalizeClubRegistrationNumbers(db: Awaited<ReturnType<MongoClie
 
 async function removeExactDuplicateMemberRecords(db: Awaited<ReturnType<MongoClient['db']>>) {
   const members = await db.collection<Member>('members').find({}).sort({ createdAt: 1, _id: 1 }).toArray();
-  const seenNumbers = new Set<string>();
-  const seenPhones = new Set<string>();
-  const duplicateIds = members.filter((member) => {
-    const numbers = [member.regNo, member.clubRegNo, member.schoolRegNo].filter((value): value is string => Boolean(value)).map((value) => value.trim().toUpperCase());
-    const phone = normalizeKenyanPhone(member.phone) || member.phone.trim();
-    if (numbers.some((number) => seenNumbers.has(number)) || (phone && seenPhones.has(phone))) return true;
-    numbers.forEach((number) => seenNumbers.add(number));
-    if (phone) seenPhones.add(phone);
-    return false;
-  }).map((member) => member._id).filter(Boolean);
+  const canonicalIds = new Set(deduplicateMembers(members).map((member) => String(member._id)));
+  const duplicateIds = members.filter((member) => member._id && !canonicalIds.has(String(member._id))).map((member) => member._id).filter(Boolean);
   if (duplicateIds.length) await db.collection('members').deleteMany({ _id: { $in: duplicateIds as any[] } });
 }
 
@@ -99,6 +91,44 @@ async function ensureMemberRegistrationIndexes(db: Awaited<ReturnType<MongoClien
   await db.collection('members').createIndex({ clubRegNo: 1 }, { unique: true, sparse: true });
   await db.collection('members').createIndex({ schoolRegNo: 1 }, { unique: true, sparse: true });
   await db.collection('members').createIndex({ phone: 1 }, { unique: true });
+}
+
+function hasUsableStoredEmail(value?: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+}
+
+function memberIdentityKeys(member: Member) {
+  const numbers = [member.regNo, member.clubRegNo, member.schoolRegNo]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .map((value) => `number:${value.trim().toUpperCase()}`);
+  const phone = normalizeKenyanPhone(member.phone || '');
+  return [...numbers, ...(phone ? [`phone:${phone}`] : [])];
+}
+
+function memberCompletenessScore(member: Member) {
+  return [
+    hasUsableStoredEmail(member.email) ? 4 : 0,
+    member.schoolRegNo?.trim() ? 2 : 0,
+    member.year?.trim() ? 2 : 0,
+    member.phone?.trim() ? 1 : 0,
+    member.paymentStatus === 'paid' ? 1 : 0,
+  ].reduce((total, value) => total + value, 0);
+}
+
+/** Removes duplicate database rows while retaining the most complete copy. */
+export function deduplicateMembers(members: Member[]) {
+  const canonical = new Map<string, Member>();
+  for (const member of members) {
+    const keys = memberIdentityKeys(member);
+    const existing = keys.map((key) => canonical.get(key)).find(Boolean);
+    if (!existing) {
+      keys.forEach((key) => canonical.set(key, member));
+      continue;
+    }
+    const preferred = memberCompletenessScore(member) > memberCompletenessScore(existing) ? member : existing;
+    [...new Set([...keys, ...memberIdentityKeys(existing)])].forEach((key) => canonical.set(key, preferred));
+  }
+  return [...new Set(canonical.values())].sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 }
 
 async function ensureLegacyMembers(db: Awaited<ReturnType<typeof getDb>>) {
@@ -130,7 +160,8 @@ export async function listMembers(includePending = false) {
   if (!db) return [];
   await ensureLegacyMembers(db);
   const query: Partial<Member> = includePending ? {} : { status: 'approved' };
-  return (await db.collection<Member>('members').find(query).sort({ createdAt: 1, _id: 1 }).toArray()).map((m) => ({ ...m, _id: m._id?.toString() }));
+  const members = await db.collection<Member>('members').find(query).sort({ createdAt: 1, _id: 1 }).toArray();
+  return deduplicateMembers(members).map((m) => ({ ...m, _id: m._id?.toString() }));
 }
 
 export async function getPublicMemberMetrics(excludedNames: string[] = []) {

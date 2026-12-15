@@ -11,6 +11,7 @@ import { sendContentAnnouncementEmail } from '@/lib/email';
 import { getMemberYear } from '@/lib/preview';
 import type { Member } from '@/lib/preview';
 import { getKenyanPhoneCandidates } from '@/lib/leetec';
+import { deduplicateMembers } from '@/lib/data';
 
 const member: Member = {
   slug: 'ed-art-1158-25', regNo: 'ED/ART/1158/25', name: 'Test Member', role: 'LULS member', level: 'Year 4', interests: ['French'], bio: '', email: 'member@example.com', phone: '0712345678', status: 'approved', paymentStatus: 'paid', paymentAmount: 100, paymentCurrency: 'KES', retreatPaymentStatus: 'paid', retreatEmailStatus: 'sent', retreatAnnouncementEmailStatus: 'sent',
@@ -58,6 +59,14 @@ test('legacy member study categories are recognized as years', () => {
 test('member phone lookup accepts normalized and legacy local formats', () => {
   assert.deepEqual(getKenyanPhoneCandidates('0712 345 678'), ['+254712345678', '0712 345 678', '0712345678']);
   assert.deepEqual(getKenyanPhoneCandidates('+254712345678'), ['+254712345678', '0712345678']);
+});
+
+test('duplicate member records keep the most complete copy', () => {
+  const incomplete = { ...member, _id: 'incomplete', email: '', schoolRegNo: undefined, year: undefined, level: 'English' };
+  const complete = { ...member, _id: 'complete', email: 'member@example.com', schoolRegNo: 'ED/ART/1158/25', year: 'Year 4' };
+  const result = deduplicateMembers([incomplete, complete]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0]._id, 'complete');
 });
 
 test('public media renders PDF viewing and document download actions', () => {
