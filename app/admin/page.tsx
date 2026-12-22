@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { listMembers } from '@/lib/data';
 import { getAdminSession, hasWorkspacePermission } from '@/lib/auth';
 import { AdminDashboard } from '@/components/AdminDashboard';
@@ -9,6 +10,7 @@ import { ExecutiveWorkspaceAccess } from '@/components/ExecutiveWorkspaceAccess'
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+export const metadata: Metadata = { title: 'Private workspace', robots: { index: false, follow: false, googleBot: { index: false, follow: false } } };
 
 export default async function Admin({ searchParams }: { searchParams?: { error?: string; tab?: string; welcome?: string } }) {
   const [session, availableExecutives] = await Promise.all([getAdminSession(), listExecutiveLeaders()]);

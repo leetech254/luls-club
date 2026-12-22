@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { listExecutiveLeaders } from '@/lib/leaders';
 
-export const metadata: Metadata = { title: 'LULS executive leaders', description: 'Meet the public executive leadership team of the Laikipia University Language Scholars Community.', alternates: { canonical: '/scholars' }, openGraph: { type: 'website', url: '/scholars', title: 'LULS executive leaders', description: 'Meet the public executive leadership team of the Laikipia University Language Scholars Community.' }, twitter: { card: 'summary_large_image', title: 'LULS executive leaders', description: 'Meet the public executive leadership team of LULS.' } };
+export const metadata: Metadata = { title: 'LULS executive leaders', description: 'Meet the public executive leadership team of the Laikipia University Language Scholars Community.', alternates: { canonical: '/scholars' }, openGraph: { type: 'website', url: '/scholars', siteName: 'LULS', title: 'LULS executive leaders', description: 'Meet the public executive leadership team of the Laikipia University Language Scholars Community.', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'LULS executive leaders' }] }, twitter: { card: 'summary_large_image', title: 'LULS executive leaders', description: 'Meet the public executive team of LULS.', images: ['/opengraph-image'] } };
 
 export default async function Scholars({ searchParams }: { searchParams?: { q?: string } }) {
   const query = (searchParams?.q || '').trim().toLowerCase();

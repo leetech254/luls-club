@@ -3,8 +3,8 @@ import './globals.css';
 import { Shell } from '@/components/Shell';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://luls-club.leetec.online';
-const title = 'LULS | Laikipia University Linguistics Scholars Club';
-const description = 'Laikipia University Linguistics Scholars Club for students who research, share, and learn English, Kiswahili, French, Spanish, German, sign language, and more.';
+const title = 'LULS | Laikipia University Language Scholars Community';
+const description = 'Laikipia University Language Scholars Community for students who research, share, and learn English, Kiswahili, French, Spanish, German, sign language, and more.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
