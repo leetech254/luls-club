@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { requireWorkspacePermission } from '@/lib/auth';
 import { getDb } from '@/lib/data';
-import { contentPath, findPostById, listPosts, type ContentType, type NotificationPreference, type PublicPost } from '@/lib/content';
+import { contentPath, findPostById, listPosts, type ContentPaymentLink, type ContentType, type NotificationPreference, type PublicPost } from '@/lib/content';
 import { ObjectId } from 'mongodb';
 import { normalizeMedia } from '@/lib/media';
 
@@ -26,6 +26,13 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   const eventDate = String(body.eventDate ?? existing?.eventDate ?? '').trim();
   const eventLocation = String(body.eventLocation ?? existing?.eventLocation ?? '').trim();
   const notificationPreference = String(body.notificationPreference ?? existing?.notificationPreference ?? 'in-app') as NotificationPreference;
+  const paymentUrl = String(body.paymentUrl ?? existing?.paymentLink?.url ?? '').trim();
+  const paymentMode = String(body.paymentMode ?? existing?.paymentLink?.mode ?? 'fixed') as ContentPaymentLink['mode'];
+  const paymentCurrency = String(body.paymentCurrency ?? existing?.paymentLink?.currency ?? 'KES').trim().toUpperCase().slice(0, 8);
+  const paymentLabel = String(body.paymentLabel ?? existing?.paymentLink?.label ?? '').trim().slice(0, 100);
+  const parsedPaymentAmount = Number(body.paymentAmount ?? existing?.paymentLink?.amount ?? 0);
+  const paymentAmount = Number.isFinite(parsedPaymentAmount) && parsedPaymentAmount > 0 ? Math.round(parsedPaymentAmount * 100) / 100 : undefined;
+  const paymentLink = paymentUrl ? { url: paymentUrl, mode: paymentMode, ...(paymentMode === 'fixed' && paymentAmount ? { amount: paymentAmount } : {}), currency: paymentCurrency || 'KES', ...(paymentLabel ? { label: paymentLabel } : {}) } : undefined;
   const media = normalizeMedia(body.media, existing?.media);
   const tags = String(body.tags ?? existing?.tags?.join(',') ?? '').split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 8);
   const slug = slugify(String(body.slug ?? existing?.slug ?? title));
@@ -36,7 +43,11 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   if ((type === 'event' || type === 'retreat') && !eventLocation) throw new Error('Add the event or retreat location.');
   if (!slug) throw new Error('A usable post link could not be created.');
   if (!['in-app', 'email', 'both'].includes(notificationPreference)) throw new Error('Choose in-app, email, or both notification delivery.');
-  return { title, type, excerpt, body: contentBody, author: author || 'LULS Research Desk', tags, slug, eventDate: eventDate || undefined, eventLocation: eventLocation || undefined, media, notificationPreference, published: body.published === undefined ? (existing?.published ?? false) : Boolean(body.published), featured: body.featured === undefined ? (existing?.featured ?? false) : Boolean(body.featured) };
+  if (paymentUrl && type !== 'event' && type !== 'retreat') throw new Error('Payment links can only be added to an event or retreat.');
+  if (paymentUrl && !/^https?:\/\//i.test(paymentUrl)) throw new Error('Payment link must start with https:// or http://.');
+  if (paymentUrl && !['fixed', 'flexible'].includes(paymentMode)) throw new Error('Choose a fixed or flexible payment link.');
+  if (paymentUrl && paymentMode === 'fixed' && !paymentAmount) throw new Error('Add a positive fixed payment amount.');
+  return { title, type, excerpt, body: contentBody, author: author || 'LULS Research Desk', tags, slug, eventDate: eventDate || undefined, eventLocation: eventLocation || undefined, ...(paymentLink ? { paymentLink } : {}), media, notificationPreference, published: body.published === undefined ? (existing?.published ?? false) : Boolean(body.published), featured: body.featured === undefined ? (existing?.featured ?? false) : Boolean(body.featured) };
 }
 
 export async function GET() {
@@ -74,12 +85,12 @@ export async function PATCH(request: Request) {
     const duplicate = await db.collection('contentPosts').findOne({ type: values.type, slug: values.slug, _id: { $ne: new ObjectId(id) } });
     if (duplicate) return NextResponse.json({ error: 'Another post already uses this section and link.' }, { status: 409 });
     const update = { ...values, updatedAt: new Date().toISOString() };
-    const contentFields = ['title', 'type', 'excerpt', 'body', 'author', 'tags', 'slug', 'eventDate', 'eventLocation', 'media', 'published', 'notificationPreference'] as const;
+    const contentFields = ['title', 'type', 'excerpt', 'body', 'author', 'tags', 'slug', 'eventDate', 'eventLocation', 'paymentLink', 'media', 'published', 'notificationPreference'] as const;
     const contentChanged = contentFields.some((field) => JSON.stringify(existing[field]) !== JSON.stringify(values[field]));
     const notificationReset = contentChanged ? { notificationSentTo: [], notificationSentCount: 0, notificationFailedCount: 0 } : {};
     await db.collection('contentPosts').updateOne(
       { _id: new ObjectId(id) },
-      { $set: { ...update, ...notificationReset }, ...(contentChanged ? { $unset: { notificationSentAt: '' } } : {}) },
+      { $set: { ...update, ...notificationReset }, ...(!values.paymentLink ? { $unset: { paymentLink: '', ...(contentChanged ? { notificationSentAt: '' } : {}) } } : contentChanged ? { $unset: { notificationSentAt: '' } } : {}) },
     );
     invalidateContent(existing);
     invalidateContent(update);

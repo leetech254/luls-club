@@ -5,6 +5,8 @@ import type { ContentMedia } from '@/lib/media';
 
 export type ContentType = 'research' | 'update' | 'event' | 'retreat';
 export type NotificationPreference = 'in-app' | 'email' | 'both';
+export type PaymentLinkMode = 'fixed' | 'flexible';
+export type ContentPaymentLink = { url: string; mode: PaymentLinkMode; amount?: number; currency: string; label?: string };
 export type PublicPost = {
   _id?: string;
   type: ContentType;
@@ -19,6 +21,7 @@ export type PublicPost = {
   notificationPreference?: NotificationPreference;
   eventDate?: string;
   eventLocation?: string;
+  paymentLink?: ContentPaymentLink;
   media?: ContentMedia[];
   notificationSentAt?: string;
   notificationSentCount?: number;
