@@ -33,7 +33,7 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   const paymentLabel = String(body.paymentLabel ?? existing?.paymentLink?.label ?? '').trim().slice(0, 100);
   const parsedPaymentAmount = Number(body.paymentAmount ?? existing?.paymentLink?.amount ?? 0);
   const paymentAmount = Number.isFinite(parsedPaymentAmount) && parsedPaymentAmount > 0 ? Math.round(parsedPaymentAmount * 100) / 100 : undefined;
-  const paymentLink = (paymentUrl || paymentMethod === 'leetec-stk') ? { method: paymentMethod, ...(paymentUrl ? { url: paymentUrl } : {}), mode: paymentMode, ...(paymentMode === 'fixed' && paymentAmount ? { amount: paymentAmount } : {}), currency: paymentCurrency || 'KES', ...(paymentLabel ? { label: paymentLabel } : {}) } : undefined;
+  const paymentLink = (paymentUrl || paymentMethod === 'leetec-stk') ? { method: paymentMethod, ...(paymentUrl ? { url: paymentUrl } : {}), mode: paymentMode, ...(paymentAmount ? { amount: paymentAmount } : {}), currency: paymentCurrency || 'KES', ...(paymentLabel ? { label: paymentLabel } : {}) } : undefined;
   const media = normalizeMedia(body.media, existing?.media);
   const tags = String(body.tags ?? existing?.tags?.join(',') ?? '').split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 8);
   const slug = slugify(String(body.slug ?? existing?.slug ?? title));
@@ -48,6 +48,7 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   if (paymentUrl && !/^https?:\/\//i.test(paymentUrl)) throw new Error('Payment link must start with https:// or http://.');
   if (paymentUrl && paymentMethod !== 'external') throw new Error('Lee Tec STK payments do not use an external payment URL.');
   if (paymentLink && !['fixed', 'flexible'].includes(paymentMode)) throw new Error('Choose a fixed or flexible payment method.');
+  if (paymentMethod === 'leetec-stk' && !paymentAmount) throw new Error('Add the total amount required for this event so members can pay in installments.');
   if (paymentLink && paymentMode === 'fixed' && !paymentAmount) throw new Error('Add a positive fixed payment amount.');
   if (!['external', 'leetec-stk'].includes(paymentMethod)) throw new Error('Choose a valid payment method.');
   return { title, type, excerpt, body: contentBody, author: author || 'LULS Research Desk', tags, slug, eventDate: eventDate || undefined, eventLocation: eventLocation || undefined, ...(paymentLink ? { paymentLink } : {}), media, notificationPreference, published: body.published === undefined ? (existing?.published ?? false) : Boolean(body.published), featured: body.featured === undefined ? (existing?.featured ?? false) : Boolean(body.featured) };

@@ -151,3 +151,30 @@ export async function sendContentAnnouncementEmail(member: Member, post: PublicP
     return { sent: true as const, configured: true as const, id: data?.id ? String(data.id) : undefined };
   } catch { return { sent: false as const, configured: true as const, error: 'Unable to connect to the email provider.' }; }
 }
+
+
+export async function sendEventPaymentConfirmationEmail(payment: { eventTitle: string; eventSlug: string; memberName: string; schoolRegNo?: string; email?: string; amount: number; currency: string; receipt?: string; paidAt?: string; pickupLocation?: string; totalPaid: number; remainingAmount: number; fullyPaid: boolean; requestId: string }) {
+  const { apiKey, from, replyTo } = config();
+  if (!apiKey || !from) return { sent: false as const, configured: false as const, error: 'Email is not configured. Add RESEND_API_KEY and EMAIL_FROM in Vercel.' };
+  if (!payment.email) return { sent: false as const, configured: true as const, error: 'Member email address is missing.' };
+  const safeName = escapeHtml(payment.memberName);
+  const safeEvent = escapeHtml(payment.eventTitle);
+  const safeSchoolRegNo = escapeHtml(payment.schoolRegNo || 'Not supplied');
+  const safeReceipt = escapeHtml(payment.receipt || 'Pending provider receipt');
+  const safePickup = escapeHtml(payment.pickupLocation || 'Not supplied');
+  const paidAt = payment.paidAt ? new Date(payment.paidAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' }) : new Date().toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const safePaidAt = escapeHtml(paidAt);
+  const statusLine = payment.fullyPaid ? 'Your required event amount is now fully paid.' : `Your remaining event balance is ${payment.currency} ${payment.remainingAmount}. You may make another installment later.`;
+  const subject = `${payment.eventTitle} payment confirmed · ${payment.currency} ${payment.amount}`;
+  const text = `Dear ${payment.memberName},\n\nYour payment for ${payment.eventTitle} has been confirmed.\n\nSchool registration number: ${payment.schoolRegNo || 'Not supplied'}\nInstallment received: ${payment.currency} ${payment.amount}\nTotal paid so far: ${payment.currency} ${payment.totalPaid}\nRemaining balance: ${payment.currency} ${payment.remainingAmount}\nPick-up location: ${payment.pickupLocation || 'Not supplied'}\nM-Pesa receipt: ${payment.receipt || 'Pending provider receipt'}\nPayment date: ${paidAt}\n\n${statusLine}\n\nKeep this email for your records.\n\nLaikipia University Language Scholars Community`;
+  const html = `<div style="background:#f6f1e7;padding:32px 16px;font-family:Arial,sans-serif;color:#12244f"><div style="max-width:620px;margin:0 auto;background:#fffdf8;border:1px solid #e5ddce"><div style="background:#12244f;padding:28px 32px;color:#fffdf8"><div style="font-size:12px;letter-spacing:3px;color:#e8c36c;font-weight:700">LULS EVENT PAYMENT</div><div style="font-size:18px;letter-spacing:2px;margin-top:8px">LANGUAGE SCHOLARS COMMUNITY</div></div><div style="padding:32px"><div style="color:#a07626;font-size:11px;letter-spacing:2px;font-weight:700">PAYMENT CONFIRMED</div><h1 style="font-family:Georgia,serif;font-size:32px;margin:14px 0;color:#12244f">Payment received, ${safeName}.</h1><p style="font-size:16px;line-height:1.7;color:#546076">Your payment for <strong>${safeEvent}</strong> has been confirmed.</p><div style="background:#f1eadc;padding:20px;margin:24px 0;line-height:1.9"><strong>School registration number:</strong> ${safeSchoolRegNo}<br/><strong>Installment received:</strong> ${escapeHtml(payment.currency)} ${payment.amount}<br/><strong>Total paid so far:</strong> ${escapeHtml(payment.currency)} ${payment.totalPaid}<br/><strong>Remaining balance:</strong> ${escapeHtml(payment.currency)} ${payment.remainingAmount}<br/><strong>Pick-up location:</strong> ${safePickup}<br/><strong>M-Pesa receipt:</strong> ${safeReceipt}<br/><strong>Payment date:</strong> ${safePaidAt}</div><p style="font-size:15px;line-height:1.7;color:#546076"><strong>${escapeHtml(statusLine)}</strong></p><p style="font-size:14px;line-height:1.7;color:#546076">Keep this email for your records. You can search your event payment details again using your school registration number and contact phone.</p><p style="font-size:14px;line-height:1.7;color:#546076;margin-top:28px">Laikipia University Language Scholars Community</p></div></div></div>`;
+  const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `luls-event-payment/${payment.requestId}`.slice(0, 256) };
+  const payload: Record<string, unknown> = { from, to: [payment.email], subject, html, text };
+  if (replyTo) payload.reply_to = replyTo;
+  try {
+    const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(payload) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return { sent: false as const, configured: true as const, error: data?.message || data?.name || `Email provider returned HTTP ${response.status}.` };
+    return { sent: true as const, configured: true as const, id: data?.id ? String(data.id) : undefined };
+  } catch { return { sent: false as const, configured: true as const, error: 'Unable to connect to the email provider.' }; }
+}
