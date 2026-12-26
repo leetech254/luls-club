@@ -56,8 +56,8 @@ export async function POST(request: Request) {
     const schoolRegNo = String(body.schoolRegNo || body.regNo || '').trim().toUpperCase();
     const contactPhone = normalizeKenyanPhone(String(body.contactPhone || ''));
     const mpesaPhone = normalizeKenyanPhone(String(body.mpesaPhone || ''));
-    const pickupLocation = String(body.pickupLocation || '').trim().slice(0, 160);
-    if (!eventSlug || !schoolRegNo || !pickupLocation || !phonePattern.test(contactPhone) || !phonePattern.test(mpesaPhone)) return NextResponse.json({ error: 'Enter the event, school registration number, valid contact and M-Pesa numbers, and pick-up location.' }, { status: 400 });
+    const submittedPickupLocation = String(body.pickupLocation || '').trim().slice(0, 160);
+    if (!eventSlug || !schoolRegNo || !phonePattern.test(contactPhone) || !phonePattern.test(mpesaPhone)) return NextResponse.json({ error: 'Enter the event, school registration number, and valid contact and M-Pesa numbers.' }, { status: 400 });
     const selectedPost = await getEventPost(eventSlug);
     if (!selectedPost) return NextResponse.json({ error: 'This event could not be found.' }, { status: 404 });
     if (selectedPost.paymentLink?.method !== 'leetec-stk') return NextResponse.json({ error: 'Lee Tec STK payment is not enabled for this event.' }, { status: 409 });
@@ -65,6 +65,8 @@ export async function POST(request: Request) {
     if (!member || member.status !== 'approved' || member.paymentStatus !== 'paid') return NextResponse.json({ error: 'Only approved LULS members with a completed registration payment can pay for this event.' }, { status: 403 });
     const db = await getDb();
     if (!db) return NextResponse.json({ error: 'The payment database is not configured.' }, { status: 503 });
+    const previousPayment = await db.collection('eventPayments').findOne({ eventSlug, memberRegNo: member.regNo, pickupLocation: { $exists: true, $nin: ['', null] } }, { sort: { createdAt: -1 }, projection: { pickupLocation: 1 } });
+    const pickupLocation = submittedPickupLocation || String(previousPayment?.pickupLocation || '').trim().slice(0, 160);
     const target = targetAmount(selectedPost);
     const before = await summarize(db, eventSlug, member.regNo, target);
     if (target > 0 && before.remainingAmount <= 0) return NextResponse.json({ paymentStatus: 'paid', member: publicMember(member), ...before, message: 'Your event amount is already fully paid.' });
@@ -100,7 +102,8 @@ export async function GET(request: Request) {
       if (!member) return NextResponse.json({ error: 'No approved member matched that school registration number and contact phone.' }, { status: 404 });
       const summary = await summarize(db, eventSlug, member.regNo, targetAmount(post));
       const history = await db.collection('eventPayments').find({ eventSlug, memberRegNo: member.regNo, status: 'paid' }).sort({ paidAt: -1 }).project({ amount: 1, receipt: 1, paidAt: 1, pickupLocation: 1 }).toArray();
-      return NextResponse.json({ member: publicMember(member), ...summary, targetAmount: targetAmount(post) || null, history });
+      const savedPickupLocation = history.find((item) => item.pickupLocation)?.pickupLocation || '';
+      return NextResponse.json({ member: publicMember(member), ...summary, targetAmount: targetAmount(post) || null, pickupLocation: savedPickupLocation, history });
     }
     if (!requestId) return NextResponse.json({ error: 'Payment status request is incomplete.' }, { status: 400 });
     const record = await db.collection('eventPayments').findOne({ requestId, eventSlug });
