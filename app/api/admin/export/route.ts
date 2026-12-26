@@ -3,7 +3,7 @@ import { getAdminSession, hasWorkspacePermission } from '@/lib/auth';
 import { listMembers } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
-type ExportType = 'members' | 'registered-members' | 'payments' | 'retreat';
+type ExportType = 'members' | 'registered-members' | 'payments' | 'retreat' | 'event';
 
 function csvCell(value: unknown) {
   const text = value == null ? '' : Array.isArray(value) ? value.join('; ') : String(value);
@@ -95,14 +95,24 @@ export async function GET(request: Request) {
   const type = url.searchParams.get('type') as ExportType | null;
   const format = url.searchParams.get('format') || 'csv';
   const view = url.searchParams.get('view') || 'full';
-  if (type !== 'members' && type !== 'registered-members' && type !== 'payments' && type !== 'retreat') return NextResponse.json({ error: 'Export type must be registered-members, payments, or retreat.' }, { status: 400 });
-  const permission = type === 'payments' ? 'payments' : type === 'retreat' ? 'retreats' : 'exports';
-  if (!hasWorkspacePermission(session, permission)) return NextResponse.json({ error: 'You do not have permission to export these records.' }, { status: 403 });
+  if (type !== 'members' && type !== 'registered-members' && type !== 'payments' && type !== 'retreat' && type !== 'event') return NextResponse.json({ error: 'Export type must be registered-members, payments, retreat, or event.' }, { status: 400 });
+  const permission = type === 'payments' || type === 'event' ? 'payments' : type === 'retreat' ? 'retreats' : 'exports';
+  if (!hasWorkspacePermission(session, permission) && !(type === 'event' && hasWorkspacePermission(session, 'retreats'))) return NextResponse.json({ error: 'You do not have permission to export these records.' }, { status: 403 });
   if (format !== 'csv' && format !== 'pdf') return NextResponse.json({ error: 'Export format must be csv or pdf.' }, { status: 400 });
 
   try {
     const members = await listMembers(true);
     const exportedAt = new Date().toISOString();
+    if (type === 'event') {
+      const db = await (await import('@/lib/data')).getDb();
+      const eventSlug = url.searchParams.get('eventSlug')?.trim().toLowerCase() || '';
+      const records = db ? await db.collection('eventPayments').find({ ...(eventSlug ? { eventSlug } : {}), status: 'paid' }).sort({ paidAt: -1, createdAt: -1 }).toArray() : [];
+      const columns = ['event', 'pickup_location', 'member_registration_number', 'member_name', 'email', 'contact_phone', 'mpesa_phone', 'amount', 'currency', 'status', 'request_id', 'payment_reference', 'receipt', 'paid_at', 'created_at'];
+      const rows = records.map((record) => ({ event: record.eventTitle, pickup_location: record.pickupLocation, member_registration_number: record.memberRegNo, member_name: record.memberName, email: record.email, contact_phone: record.contactPhone, mpesa_phone: record.mpesaPhone, amount: record.amount, currency: record.currency, status: record.status, request_id: record.requestId, payment_reference: record.reference, receipt: record.receipt, paid_at: record.paidAt, created_at: record.createdAt }));
+      const body = format === 'pdf' ? pdf(rows, columns, 'LULS event paid-member list') : `\uFEFF${csv(rows, columns)}`;
+      const filename = `luls-event-payments-${exportedAt.slice(0, 10)}.${format}`;
+      return new NextResponse(body, { headers: { 'Content-Type': format === 'pdf' ? 'application/pdf' : 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${filename}"`, 'Cache-Control': 'no-store' } });
+    }
     if (type === 'retreat') {
       const db = await (await import('@/lib/data')).getDb();
       const records = db ? await db.collection('retreatPayments').find({ status: 'paid' }).sort({ paidAt: -1, createdAt: -1 }).toArray() : [];

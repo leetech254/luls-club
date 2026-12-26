@@ -26,13 +26,14 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   const eventDate = String(body.eventDate ?? existing?.eventDate ?? '').trim();
   const eventLocation = String(body.eventLocation ?? existing?.eventLocation ?? '').trim();
   const notificationPreference = String(body.notificationPreference ?? existing?.notificationPreference ?? 'in-app') as NotificationPreference;
+  const paymentMethod = String(body.paymentMethod ?? existing?.paymentLink?.method ?? 'external') as 'external' | 'leetec-stk';
   const paymentUrl = String(body.paymentUrl ?? existing?.paymentLink?.url ?? '').trim();
   const paymentMode = String(body.paymentMode ?? existing?.paymentLink?.mode ?? 'fixed') as ContentPaymentLink['mode'];
   const paymentCurrency = String(body.paymentCurrency ?? existing?.paymentLink?.currency ?? 'KES').trim().toUpperCase().slice(0, 8);
   const paymentLabel = String(body.paymentLabel ?? existing?.paymentLink?.label ?? '').trim().slice(0, 100);
   const parsedPaymentAmount = Number(body.paymentAmount ?? existing?.paymentLink?.amount ?? 0);
   const paymentAmount = Number.isFinite(parsedPaymentAmount) && parsedPaymentAmount > 0 ? Math.round(parsedPaymentAmount * 100) / 100 : undefined;
-  const paymentLink = paymentUrl ? { url: paymentUrl, mode: paymentMode, ...(paymentMode === 'fixed' && paymentAmount ? { amount: paymentAmount } : {}), currency: paymentCurrency || 'KES', ...(paymentLabel ? { label: paymentLabel } : {}) } : undefined;
+  const paymentLink = (paymentUrl || paymentMethod === 'leetec-stk') ? { method: paymentMethod, ...(paymentUrl ? { url: paymentUrl } : {}), mode: paymentMode, ...(paymentMode === 'fixed' && paymentAmount ? { amount: paymentAmount } : {}), currency: paymentCurrency || 'KES', ...(paymentLabel ? { label: paymentLabel } : {}) } : undefined;
   const media = normalizeMedia(body.media, existing?.media);
   const tags = String(body.tags ?? existing?.tags?.join(',') ?? '').split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 8);
   const slug = slugify(String(body.slug ?? existing?.slug ?? title));
@@ -43,10 +44,12 @@ function clean(body: Record<string, unknown>, existing?: PublicPost) {
   if ((type === 'event' || type === 'retreat') && !eventLocation) throw new Error('Add the event or retreat location.');
   if (!slug) throw new Error('A usable post link could not be created.');
   if (!['in-app', 'email', 'both'].includes(notificationPreference)) throw new Error('Choose in-app, email, or both notification delivery.');
-  if (paymentUrl && type !== 'event' && type !== 'retreat') throw new Error('Payment links can only be added to an event or retreat.');
+  if (paymentLink && type !== 'event' && type !== 'retreat') throw new Error('Payment methods can only be added to an event or retreat.');
   if (paymentUrl && !/^https?:\/\//i.test(paymentUrl)) throw new Error('Payment link must start with https:// or http://.');
-  if (paymentUrl && !['fixed', 'flexible'].includes(paymentMode)) throw new Error('Choose a fixed or flexible payment link.');
-  if (paymentUrl && paymentMode === 'fixed' && !paymentAmount) throw new Error('Add a positive fixed payment amount.');
+  if (paymentUrl && paymentMethod !== 'external') throw new Error('Lee Tec STK payments do not use an external payment URL.');
+  if (paymentLink && !['fixed', 'flexible'].includes(paymentMode)) throw new Error('Choose a fixed or flexible payment method.');
+  if (paymentLink && paymentMode === 'fixed' && !paymentAmount) throw new Error('Add a positive fixed payment amount.');
+  if (!['external', 'leetec-stk'].includes(paymentMethod)) throw new Error('Choose a valid payment method.');
   return { title, type, excerpt, body: contentBody, author: author || 'LULS Research Desk', tags, slug, eventDate: eventDate || undefined, eventLocation: eventLocation || undefined, ...(paymentLink ? { paymentLink } : {}), media, notificationPreference, published: body.published === undefined ? (existing?.published ?? false) : Boolean(body.published), featured: body.featured === undefined ? (existing?.featured ?? false) : Boolean(body.featured) };
 }
 
